@@ -1,3 +1,4 @@
+#include <vox/dsp/biquad.hpp>
 #include <vox/dsp/psola.hpp>
 #include <vox/dsp/spectral_shifter.hpp>
 #include <vox/testing/alloc_trap.hpp>
@@ -350,6 +351,118 @@ TEST_CASE("PSOLA melody widens or flattens intonation around the register",
     INFO("spread " << flat << " / " << normal << " / " << lively << " semitones");
     CHECK(flat < 0.6 * normal);
     CHECK(lively > 1.2 * normal);
+}
+
+TEST_CASE("PSOLA does not repeat breath when it raises a voice", "[dsp][psola][breath]") {
+    // Raising a voice uses each input period more than once. Breath that comes
+    // back unchanged one output period later is heard as an electric buzz.
+    const double semitones = GENERATE(5.0, 9.0);
+    // Harmonics only below 1 kHz, so that 2 to 3.5 kHz holds breath alone.
+    auto in = vox::testing::whiteNoise(3.0, kFs, 0.05F, 11);
+    for (int harmonic = 1; harmonic <= 8; ++harmonic) {
+        const auto tone =
+            vox::testing::sine(120.0 * harmonic, 3.0, kFs, 0.3F / static_cast<float>(harmonic));
+        for (std::size_t i = 0; i < in.size(); ++i) {
+            in[i] += tone[i];
+        }
+    }
+    auto shifter = makePsola();
+    shifter.setPitchSemitones(static_cast<float>(semitones));
+    const auto out = run(shifter, in);
+    const auto x = steady(out, shifter.latencySamples());
+    std::vector<float> high(x.begin(), x.end());
+    for (int pass = 0; pass < 3; ++pass) {
+        vox::dsp::Biquad highpass;
+        vox::dsp::Biquad lowpass;
+        highpass.setCoefficients(
+            vox::dsp::designBiquad(vox::dsp::BiquadType::Highpass, kFs, 2000.0, 0.7071));
+        lowpass.setCoefficients(
+            vox::dsp::designBiquad(vox::dsp::BiquadType::Lowpass, kFs, 3500.0, 0.7071));
+        for (float& v : high) {
+            v = lowpass.processSample(highpass.processSample(v));
+        }
+    }
+    const auto period =
+        static_cast<std::size_t>(std::lround(kFs / (120.0 * std::exp2(semitones / 12.0))));
+    double worst = 0.0;
+    for (std::size_t lag = period - 3; lag <= period + 3; ++lag) {
+        double cross = 0.0;
+        double energy = 0.0;
+        for (std::size_t i = 0; i + lag < high.size(); ++i) {
+            cross += static_cast<double>(high[i]) * static_cast<double>(high[i + lag]);
+            energy += static_cast<double>(high[i]) * static_cast<double>(high[i]);
+        }
+        worst = std::max(worst, cross / energy);
+    }
+    INFO("+" << semitones << " semitones: breath repeats with correlation " << worst);
+    CHECK(worst < 0.25);
+}
+
+TEST_CASE("PSOLA shifts a word from its first periods to its last", "[dsp][psola][onset]") {
+    // The tracker decides late that a voice has started. The speaker's own
+    // pitch must not be heard until then, nor after the word has faded.
+    const double f0 = GENERATE(110.0, 140.0, 180.0);
+    std::vector<float> in(9600, 0.0F);
+    const std::size_t start = in.size();
+    auto word = voiceAt(f0, 0.4);
+    const std::size_t fade = word.size() / 4;
+    for (std::size_t i = 0; i < fade; ++i) {
+        word[word.size() - 1 - i] *= static_cast<float>(i) / static_cast<float>(fade);
+    }
+    in.insert(in.end(), word.begin(), word.end());
+    in.resize(in.size() + 9600, 0.0F);
+    auto shifter = makePsola();
+    shifter.setPitchSemitones(-5.0F);
+    const auto out = run(shifter, in);
+    CHECK(shifter.voice().lateSamples() == 0);
+    // How much one period of the speaker's own pitch still repeats, against
+    // the shifted pitch, over 40 ms.
+    const auto repeats = [&](std::size_t from, double hz) {
+        const std::size_t length = 1920;
+        const auto lag = static_cast<std::size_t>(std::lround(kFs / hz));
+        double cross = 0.0;
+        double a = 0.0;
+        double b = 0.0;
+        for (std::size_t i = from; i < from + length - lag; ++i) {
+            const auto u = static_cast<double>(out[i]);
+            const auto v = static_cast<double>(out[i + lag]);
+            cross += u * v;
+            a += u * u;
+            b += v * v;
+        }
+        return cross / std::sqrt(a * b + 1e-12);
+    };
+    const std::size_t begin = start + shifter.latencySamples() + 480;
+    const std::size_t end = start + shifter.latencySamples() + word.size() - 1920 - 960;
+    const double low = f0 * std::exp2(-5.0 / 12.0);
+    INFO(f0 << " Hz, start: own pitch " << repeats(begin, f0) << ", shifted " << repeats(begin, low)
+            << "; end: own " << repeats(end, f0) << ", shifted " << repeats(end, low));
+    CHECK(repeats(begin, low) > repeats(begin, f0) + 0.2);
+    CHECK(repeats(end, low) > repeats(end, f0) + 0.2);
+}
+
+TEST_CASE("PSOLA register mode does not follow the melody", "[dsp][psola][register]") {
+    // Once the speaker is learned, three seconds of higher speech must come
+    // out higher by the same interval from beginning to end.
+    std::vector<float> in = voiceAt(120.0, 14.0);
+    const std::size_t change = in.size();
+    const auto higher = voiceAt(150.0, 3.0);
+    in.insert(in.end(), higher.begin(), higher.end());
+    auto shifter = makePsola();
+    shifter.setPitchMode(vox::dsp::PitchMode::Register);
+    shifter.setRegisterTarget(200.0F);
+    const auto out = run(shifter, in);
+    const auto pitchAt = [&](double seconds) {
+        const std::size_t from =
+            change + shifter.latencySamples() + static_cast<std::size_t>(seconds * kFs);
+        return vox::testing::estimateF0(std::span<const float>(out).subspan(from, 9600), kFs, 80.0,
+                                        500.0)
+            .hz;
+    };
+    const double first = pitchAt(0.2);
+    const double last = pitchAt(2.6);
+    INFO("150 Hz comes out at " << first << " Hz, 2.4 s later at " << last << " Hz");
+    CHECK(std::abs(vox::testing::centsBetween(last, first)) < 90.0);
 }
 
 TEST_CASE("PSOLA stays finite and silent-in silent-out on edge cases", "[dsp][psola]") {

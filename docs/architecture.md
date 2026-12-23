@@ -167,10 +167,14 @@ were built and measured against each other on the same material.
    normalized cross-correlation with the previous mark, so every grain
    starts at the same phase of the cycle. Two-period Hann grains are
    overlap-added at the target period. Formants move independently by
-   resampling each grain before it is added. Each voiced grain blends the
-   harmonics (below 3.8 kHz) of the two input periods around it and takes
-   its breath noise (above) from a period that was not just used, so a
-   repeated period does not turn breath into a tone. Unvoiced sounds pass
+   resampling each grain before it is added. Below 1.5 kHz each voiced grain
+   blends the two input periods around it. Above, it splits a period into
+   the mean of the last three (the voice) and the remainder (the breath);
+   the remainder is added in power and gets a random sign when a period is
+   used twice, so breath never repeats into a buzz. Marks reach back before
+   the tracker's decision and past its end while neighbouring periods stay
+   alike, so words are shifted from their first periods to their last
+   ([D51](decisions.md#d51-no-auto-tune-sound-in-the-pitch-engine)). Unvoiced sounds pass
    through unchanged, or, when formants move, are rebuilt from 10 ms grains
    at uneven random offsets, normalized by their summed power
    ([D48](decisions.md#d48-voices-are-checked-on-natural-speech)). Grains are

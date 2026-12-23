@@ -19,6 +19,10 @@ std::size_t nextPowerOfTwo(std::size_t n) {
 constexpr double kMinCorrelation = 0.3;
 constexpr double kSearchRadius = 0.15;    // of a period, either side of the prediction
 constexpr double kCorrelationHalf = 0.25; // half-length of the compared segments
+// A voiced stretch is followed past the tracker's own decision, both ways,
+// for as long as neighbouring periods are at least this alike.
+constexpr double kFollowCorrelation = 0.75;
+constexpr int kFollowPeriods = 6;
 constexpr double kUnvoicedSeconds = 0.005;
 // Grains may reach this many longest periods past their centre.
 constexpr double kLookaheadPeriods = 1.2;
@@ -33,13 +37,32 @@ constexpr float kNoisePowerFloor =
     static_cast<float>(0.8 * 0.75 * kNoiseHalfSeconds / kNoiseStepSeconds);
 // Formants this close to the original leave unvoiced sounds untouched.
 constexpr double kPlainFormant = 0.01;
+// Weights that average one, two, or three periods, newest first, and the gain
+// that gives the breath left over its full power back: the mean holds
+// sum(w^2) of it, the remainder (1 - w0)^2 + w1^2 + w2^2.
+struct PeriodMean {
+    std::array<double, 3> weight;
+    double breathGain;
+};
+constexpr std::array<PeriodMean, 3> kPeriodMean{{
+    {{1.0, 0.0, 0.0}, 1.0},
+    {{0.5, 0.5, 0.0}, 1.0},
+    {{0.5, 0.3, 0.2}, 1.277},
+}};
 // Register mode starts from a typical adult male pitch and learns the
-// speaker's own: quickly for the first 1.5 s of voice, then over about 3 s,
-// slow enough that the melody of a sentence survives.
+// speaker's own as a plain average of all voice heard so far, which settles
+// within a few sentences. It forgets over 25 s, slowly enough that the shift
+// does not follow the melody of a sentence: a shift that moves while someone
+// speaks is heard as pitch correction.
 constexpr double kRegisterPriorHz = 120.0;
-constexpr double kRegisterLearnSeconds = 1.5;
 constexpr double kRegisterFastSeconds = 0.4;
-constexpr double kRegisterSlowSeconds = 3.0;
+constexpr double kRegisterSlowSeconds = 25.0;
+// Melody above this many octaves over the target is halved, so an excited
+// low voice does not end up in a cartoon range.
+constexpr double kRegisterSoftOctaves = 0.45;
+// Higher voices are less breathy per period; breath falls with this power of
+// the pitch ratio when a voice is raised.
+constexpr double kBreathPower = 0.4;
 
 } // namespace
 
@@ -55,6 +78,7 @@ void PsolaAnalyzer::prepare(const Config& config) {
     const auto needed = static_cast<std::size_t>(12.0 * maxPeriod_) + 2 * config.maxBlockSize + 64;
     history_.assign(nextPowerOfTwo(needed), 0.0F);
     lowHistory_.assign(history_.size(), 0.0F);
+    highHistory_.assign(history_.size(), 0.0F);
     // Linear-phase lowpass (Hann-windowed sinc), so low + high = input.
     double sum = 0.0;
     for (int k = -kSplitHalf; k <= kSplitHalf; ++k) {
@@ -75,11 +99,13 @@ void PsolaAnalyzer::reset() noexcept {
     tracker_.reset();
     std::fill(history_.begin(), history_.end(), 0.0F);
     std::fill(lowHistory_.begin(), lowHistory_.end(), 0.0F);
+    std::fill(highHistory_.begin(), highHistory_.end(), 0.0F);
     written_ = 0;
     markHead_ = 0;
     markCount_ = 0;
     lastMark_ = 0.0;
     lastVoiced_ = false;
+    followed_ = 0;
 }
 
 void PsolaAnalyzer::write(std::span<const float> input) noexcept {
@@ -92,6 +118,7 @@ void PsolaAnalyzer::write(std::span<const float> input) noexcept {
                    (at(centre - k) + at(centre + k));
         }
         lowHistory_[static_cast<std::size_t>(centre) & historyMask_] = low;
+        highHistory_[static_cast<std::size_t>(centre) & historyMask_] = at(centre) - low;
         ++written_;
     }
     tracker_.push(input);
@@ -105,54 +132,105 @@ float PsolaAnalyzer::sampleAt(double position) const noexcept {
     return hermite(at(i - 1), at(i), at(i + 1), at(i + 2), t);
 }
 
-float PsolaAnalyzer::lowBandAt(double position) const noexcept {
+float PsolaAnalyzer::read(const std::vector<float>& band, double position) const noexcept {
     const double floorPos = std::floor(position);
     const auto i = static_cast<std::int64_t>(floorPos);
     const auto t = static_cast<float>(position - floorPos);
-    const auto low = [this](std::int64_t index) {
-        return lowHistory_[static_cast<std::size_t>(index) & historyMask_];
+    const auto value = [&band, this](std::int64_t index) {
+        return band[static_cast<std::size_t>(index) & historyMask_];
     };
-    return hermite(low(i - 1), low(i), low(i + 1), low(i + 2), t);
+    return hermite(value(i - 1), value(i), value(i + 1), value(i + 2), t);
+}
+
+void PsolaAnalyzer::addMark(double position, double period, bool voiced) noexcept {
+    marks_[markHead_] = Mark{position, period, voiced};
+    markHead_ = (markHead_ + 1) % kMarkCapacity;
+    markCount_ = std::min(markCount_ + 1, kMarkCapacity);
+    lastMark_ = position;
+    lastVoiced_ = voiced;
+}
+
+void PsolaAnalyzer::addOnset(double position, double period) noexcept {
+    // The tracker needs a few periods before it calls a sound voiced. Those
+    // periods are still in the history, so find them backwards; otherwise the
+    // start of each word would come out at the speaker's own pitch.
+    std::array<double, kFollowPeriods> earlier{};
+    std::size_t count = 0;
+    const int radius = static_cast<int>(std::lround(kSearchRadius * period));
+    const int half = static_cast<int>(std::lround(kCorrelationHalf * period));
+    double from = position;
+    while (count < earlier.size() && from - period - radius - half > 0.0) {
+        double score = 0.0;
+        const double found = correlate(from, from - period, radius, half, &score);
+        if (score < kFollowCorrelation || found >= from - 0.5 * period) {
+            break;
+        }
+        earlier[count++] = found;
+        from = found;
+    }
+    // Voiced marks of an earlier stretch stay; the unvoiced ones make way.
+    while (markCount_ > 0) {
+        const std::size_t newest = (markHead_ + kMarkCapacity - 1) % kMarkCapacity;
+        if (marks_[newest].voiced || marks_[newest].position <= from - 0.5 * period) {
+            break;
+        }
+        markHead_ = newest;
+        --markCount_;
+    }
+    const double floor =
+        markCount_ > 0 ? marks_[(markHead_ + kMarkCapacity - 1) % kMarkCapacity].position : -1.0;
+    while (count > 0) {
+        const double found = earlier[--count];
+        if (found > floor + 0.5 * period || (floor < 0.0 && found >= 0.0)) {
+            addMark(found, period, true);
+        }
+    }
+    addMark(position, period, true);
 }
 
 void PsolaAnalyzer::placeMarks() noexcept {
     const auto last = static_cast<double>(written_ - 1);
     for (;;) {
-        const bool voiced = tracker_.voiced();
-        const double period =
-            voiced ? std::clamp(tracker_.period(), minPeriod_, maxPeriod_) : unvoicedPeriod_;
-        double position = 0.0;
-        if (voiced && lastVoiced_) {
+        const bool tracked = tracker_.voiced();
+        if (tracked) {
+            voicedPeriod_ = std::clamp(tracker_.period(), minPeriod_, maxPeriod_);
+        }
+        if (lastVoiced_ && (tracked || followed_ < kFollowPeriods)) {
+            const double period = voicedPeriod_;
             const double predicted = lastMark_ + period;
             const int radius = static_cast<int>(std::lround(kSearchRadius * period));
             const int half = static_cast<int>(std::lround(kCorrelationHalf * period));
             if (predicted + radius + half + 3.0 > last) {
                 break;
             }
-            position = correlate(lastMark_, predicted, radius, half);
-        } else if (voiced) {
+            double score = 0.0;
+            const double position =
+                std::max(correlate(lastMark_, predicted, radius, half, &score), lastMark_ + 1.0);
+            if (tracked || score >= kFollowCorrelation) {
+                followed_ = tracked ? 0 : followed_ + 1;
+                addMark(position, period, true);
+                continue;
+            }
+        }
+        followed_ = tracked ? 0 : kFollowPeriods;
+        if (tracked) {
             const double from = lastMark_ + 1.0;
-            if (from + period + 3.0 > last) {
+            if (from + voicedPeriod_ + 3.0 > last) {
                 break;
             }
-            position = onsetPeak(from, period);
+            addOnset(onsetPeak(from, voicedPeriod_), voicedPeriod_);
         } else {
-            position = lastMark_ + unvoicedPeriod_;
+            const double position = lastMark_ + unvoicedPeriod_;
             if (position + 3.0 > last) {
                 break;
             }
+            addMark(position, unvoicedPeriod_, false);
         }
-        position = std::max(position, lastMark_ + 1.0);
-        marks_[markHead_] = Mark{position, period, voiced};
-        markHead_ = (markHead_ + 1) % kMarkCapacity;
-        markCount_ = std::min(markCount_ + 1, kMarkCapacity);
-        lastMark_ = position;
-        lastVoiced_ = voiced;
     }
 }
 
-double PsolaAnalyzer::correlate(double from, double predicted, int radius,
-                                int half) const noexcept {
+double PsolaAnalyzer::correlate(double from, double predicted, int radius, int half,
+                                double* score) const noexcept {
     const auto a = static_cast<std::int64_t>(std::lround(from));
     const auto p = static_cast<std::int64_t>(std::lround(predicted));
     double energyA = 0.0;
@@ -185,6 +263,9 @@ double PsolaAnalyzer::correlate(double from, double predicted, int radius,
             around[2] = c;
         }
         previous = c;
+    }
+    if (score != nullptr) {
+        *score = best;
     }
     if (best < kMinCorrelation) {
         return predicted;
@@ -268,7 +349,7 @@ void PsolaVoice::reset() noexcept {
     std::fill(noise_.begin(), noise_.end(), 0.0F);
     std::fill(noisePower_.begin(), noisePower_.end(), 0.0F);
     random_.seed(noiseSeed_);
-    lastHigh_ = -1.0;
+    lastPeriod_ = -1.0;
     synthesisPosition_ = 0.0;
     emitted_ = -latency_; // the first emitted block starts one latency before input 0
     lateSamples_ = 0;
@@ -342,13 +423,15 @@ double PsolaVoice::targetRatio(double inputPeriod, double spacingHint) noexcept 
             registerLog2_ = std::log2(kRegisterPriorHz);
         }
         const double step = spacingHint / (lastRatio_ * sampleRate_);
-        const double tau =
-            registerSeconds_ < kRegisterLearnSeconds ? kRegisterFastSeconds : kRegisterSlowSeconds;
+        const double tau = std::clamp(registerSeconds_, kRegisterFastSeconds, kRegisterSlowSeconds);
         registerLog2_ += (1.0 - std::exp(-step / tau)) * (std::log2(inputHz) - registerLog2_);
         registerSeconds_ += step;
-        targetHz = static_cast<double>(registerHz_) *
-                   std::exp2(static_cast<double>(melody_) * (std::log2(inputHz) - registerLog2_)) *
-                   static_cast<double>(pitchRatio_);
+        double melody = static_cast<double>(melody_) * (std::log2(inputHz) - registerLog2_);
+        if (melody > kRegisterSoftOctaves) {
+            melody = kRegisterSoftOctaves + 0.5 * (melody - kRegisterSoftOctaves);
+        }
+        targetHz =
+            static_cast<double>(registerHz_) * std::exp2(melody) * static_cast<double>(pitchRatio_);
         break;
     }
     }
@@ -371,7 +454,7 @@ PsolaVoice::Grain PsolaVoice::chooseGrain(const PsolaAnalyzer& analyzer,
     Grain grain;
     grain.low[0] = mark.position;
     grain.period = mark.period;
-    grain.high = mark.position;
+    grain.high[0] = mark.position;
 
     // Marks of the same voiced stretch on either side of the nearest one.
     std::array<PsolaAnalyzer::Mark, 2> beside{};
@@ -391,16 +474,40 @@ PsolaVoice::Grain PsolaVoice::chooseGrain(const PsolaAnalyzer& analyzer,
         grain.blend = std::clamp(std::abs(centre - mark.position) / distance, 0.0, 1.0);
         grain.period += grain.blend * (beside[side].period - mark.period);
     }
-    if (grain.high == lastHigh_) {
-        // The nearest period was just used: take the breath of a neighbour.
-        const std::size_t first = random_.nextUnipolar() < 0.5F ? 0 : 1;
-        if (usable[first]) {
-            grain.high = beside[first].position;
-        } else if (usable[1 - first]) {
-            grain.high = beside[1 - first].position;
+
+    grain.spacing = grain.period / targetRatio(grain.period, grain.period);
+
+    // What neighbouring periods have in common is the voice; the rest is
+    // breath. The mean of the last periods estimates the first part.
+    std::size_t count = 1;
+    if (usable[0]) {
+        grain.high[count++] = beside[0].position;
+        PsolaAnalyzer::Mark third;
+        if (analyzer.markByAge(age + 2, third) && third.voiced) {
+            const double distance = beside[0].position - third.position;
+            if (distance > 0.6 * mark.period && distance < 1.6 * mark.period) {
+                grain.high[count++] = third.position;
+            }
         }
     }
-    lastHigh_ = grain.high;
+    const auto& mean = kPeriodMean[count - 1];
+    const double overlap = std::max(1.0, grain.period / formantRatio_ / grain.spacing);
+    // Near the original pitch the grains line up again and need no change.
+    const double moved = std::clamp(
+        std::abs(static_cast<double>(formantRatio_) * grain.period / grain.spacing - 1.0) / 0.06,
+        0.0, 1.0);
+    // Breath adds in power, not in amplitude, and the mean kept some of it.
+    const double raised = std::pow(std::max(1.0, lastRatio_), -kBreathPower);
+    double breath = 1.0 + moved * (mean.breathGain * raised * std::sqrt(overlap / 0.75) - 1.0);
+    if (mark.position == lastPeriod_ && moved > 0.0 && random_.nextUnipolar() < 0.5F) {
+        breath = -breath; // used just now: a random sign keeps it from repeating
+    }
+    lastPeriod_ = mark.position;
+    for (std::size_t i = 0; i < count; ++i) {
+        const double own = i == 0 ? 1.0 : 0.0;
+        grain.highWeight[i] = static_cast<float>(mean.weight[i] + breath * (own - mean.weight[i]));
+    }
+    grain.highCount = count;
     return grain;
 }
 
@@ -423,7 +530,10 @@ void PsolaVoice::addVoicedGrain(const PsolaAnalyzer& analyzer, const Grain& grai
         if (blended) {
             low += b * (analyzer.lowBandAt(grain.low[1] + k * f) - low);
         }
-        const float x = low + analyzer.highBandAt(grain.high + k * f);
+        float x = low;
+        for (std::size_t i = 0; i < grain.highCount; ++i) {
+            x += grain.highWeight[i] * analyzer.highBandAt(grain.high[i] + k * f);
+        }
         accumulator_[static_cast<std::size_t>(p) & mask_] += static_cast<float>(gain * w) * x;
     }
 }
@@ -475,7 +585,7 @@ void PsolaVoice::render(const PsolaAnalyzer& analyzer, double horizon) noexcept 
         const bool covered = std::abs(synthesisPosition_ - mark.position) <= 1.05 * mark.period;
         if (mark.voiced && covered) {
             const Grain grain = chooseGrain(analyzer, mark, age, synthesisPosition_);
-            const double spacing = grain.period / targetRatio(grain.period, grain.period);
+            const double spacing = grain.spacing;
             // Growl: weaken and delay every other pulse, by an amount that
             // wanders so it does not turn into a clean octave.
             const double growl = static_cast<double>(growl_) *

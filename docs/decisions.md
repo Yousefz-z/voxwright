@@ -598,3 +598,36 @@ right, and middle buttons are not offered. macOS is left out: the Carbon
 hotkeys used there know only keys. Checked with injected button events on
 Windows 11: one press and one release per click, and the window under the
 pointer still received them.
+
+## D51. No auto-tune sound in the pitch engine
+
+*2026-12-23.* After D48 the owner still heard "auto-tune", an electric
+edge, in every shifted voice. Three causes were found by comparing the
+output with natural male and female speech, band by band and moment by
+moment, and fixed in the engine:
+
+* **Breath that repeats.** Raising a voice uses periods twice. At 2 to
+  4 kHz, speech raised by 9 semitones was more periodic (0.55) than real
+  women's (0.45 and 0.50); it is now 0.41. In a test with pure breath in
+  that band, the correlation with one output period earlier fell from 0.54
+  to 0.14 at +9 semitones and from 0.38 to 0.02 at +5.
+* **The speaker's own pitch at word edges.** It was heard until the
+  tracker had decided, and again as a word faded. With a fixed shift of
+  5 semitones, 10 ms frames off the intended pitch fell from 5.4 to 1.5 %
+  upward and from 5.2 to 0.7 % downward (three speakers).
+* **A shift that follows the speaker.** Register mode learned the
+  speaker's pitch over 3 s and so undid part of the melody while someone
+  spoke. It now averages over up to 25 s. In 45 s of speech the wander of
+  Natural Feminine's shift fell by a third to a half (standard deviation
+  0.42, 2.28, and 0.64 to 0.28, 1.13, and 0.33 semitones). Melody more than
+  5.4 semitones over the target is halved, and the voice's melody control
+  went from 1.15 to 1.
+
+Each has a test that fails with the previous engine. Latency is unchanged,
+and the pitch engine costs 4 to 8 % more CPU, measured on the same cores.
+The first few seconds of a new speaker are still less accurate, because
+Register mode has to learn them.
+
+Pitch shifting keeps the speaker's own voice quality and articulation, so
+it can sound clean but not like another person. That needs neural
+conversion (D13, D35, D46).
