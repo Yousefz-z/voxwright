@@ -236,6 +236,23 @@ void DeEsser::process(std::span<float> block) noexcept {
 
 // ---------------------------------------------------------------- SpeechLevel
 
+bool SpeechActivity::update(float db, float seconds) noexcept {
+    constexpr float kSilenceDb = -66.0F;
+    constexpr float kActiveRangeDb = 24.0F; // quieter than this below the peak: a pause
+    constexpr float kOverNoiseDb = 10.0F;
+    constexpr float kFloorRiseDb = 2.0F; // per second
+    constexpr float kForgetDb = 3.0F;    // per second of sound above the room noise
+    // Digital silence says nothing about the room.
+    floorDb_ = std::max(kSilenceDb, std::min(db, floorDb_ + kFloorRiseDb * seconds));
+    const bool sound = db > kSilenceDb && db > floorDb_ + kOverNoiseDb;
+    if (sound) {
+        loudestDb_ -= kForgetDb * seconds;
+    }
+    loudestDb_ = std::max(loudestDb_, db);
+    return db > kSilenceDb && db > loudestDb_ - kActiveRangeDb &&
+           (sound || floorDb_ > loudestDb_ - kOverNoiseDb);
+}
+
 void SpeechLevel::prepare(double sampleRate) {
     sampleRate_ = sampleRate;
     frame_ = static_cast<std::size_t>(0.02 * sampleRate);
@@ -246,14 +263,12 @@ void SpeechLevel::reset() noexcept {
     sum_ = 0.0;
     count_ = 0;
     speechSeconds_ = 0.0;
-    loudestDb_ = -120.0F;
+    activity_.reset();
     levelDb_ = kReferenceDb;
     gainDb_ = 0.0F;
 }
 
 float SpeechLevel::update(std::span<const float> block) noexcept {
-    constexpr float kSilenceDb = -60.0F;
-    constexpr float kActiveRangeDb = 20.0F; // quieter than this below the peak: a pause
     for (const float x : block) {
         sum_ += static_cast<double>(x) * static_cast<double>(x);
         if (++count_ < frame_) {
@@ -265,8 +280,7 @@ float SpeechLevel::update(std::span<const float> block) noexcept {
         count_ = 0;
         const float frameMs =
             1000.0F * static_cast<float>(static_cast<double>(frame_) / sampleRate_);
-        loudestDb_ = std::max(db, loudestDb_ - 0.0002F * frameMs); // forgets 0.2 dB per second
-        if (db < kSilenceDb || db < loudestDb_ - kActiveRangeDb) {
+        if (!activity_.update(db, 0.001F * frameMs)) {
             continue;
         }
         // Quick for the first words, then over about 5 s of speech.

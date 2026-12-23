@@ -15,6 +15,7 @@
 #include <vox/dsp/resonator.hpp>
 #include <vox/dsp/ring_modulator.hpp>
 #include <vox/dsp/smoothed_value.hpp>
+#include <vox/dsp/tone_match.hpp>
 #include <vox/dsp/vocoder.hpp>
 #include <vox/dsp/whisper.hpp>
 
@@ -860,6 +861,25 @@ void registerDynamicsAndTexture(EffectRegistry& r) {
                  e.setAmountDb(v[0]);
              } else {
                  e.setFrequency(v[1]);
+             }
+         }});
+
+    EffectDescriptor toneMatch{
+        "tonematch",
+        "Mic Match",
+        "Tone",
+        "Learns how your microphone sounds and evens it out toward natural speech.",
+        {choice("target", "Voice", {"Feminine", "Masculine"}, 0.0F),
+         number("amount", "Amount", "", 0.0F, 1.0F, 1.0F)}};
+    addEffect<dsp::ToneMatch>(
+        r, std::move(toneMatch),
+        {[](dsp::ToneMatch& e, const PrepareContext& c) { e.prepare(c.sampleRate); },
+         [](dsp::ToneMatch& e, std::size_t i, Values v) {
+             if (i == 0) {
+                 e.setTarget(v[0] < 0.5F ? dsp::ToneMatch::Target::Feminine
+                                         : dsp::ToneMatch::Target::Masculine);
+             } else {
+                 e.setAmount(v[1]);
              }
          }});
 

@@ -224,6 +224,26 @@ TEST_CASE("Speech level finds the gain to the reference and ignores pauses",
     CHECK(meter.gainDb() == gain);
 }
 
+TEST_CASE("Speech level returns to normal speech after a shout", "[dsp][dynamics][level]") {
+    // Syllables: 0.3 s of tone, 0.1 s of silence.
+    const auto tone = [](float level, double seconds) {
+        auto x = vox::testing::sine(200.0, seconds, 48000.0,
+                                    vox::dsp::dbToGain(level) * std::numbers::sqrt2_v<float>);
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            x[i] *= i % 19200 < 14400 ? 1.0F : 0.0F;
+        }
+        return x;
+    };
+    vox::dsp::SpeechLevel meter;
+    meter.prepare(48000.0);
+    const float normal = meter.update(tone(-34.0F, 5.0));
+    const float after = meter.update(tone(-6.0F, 1.0));
+    CHECK(after < normal - 3.0F);
+    const float later = meter.update(tone(-34.0F, 15.0));
+    INFO("gain " << normal << " dB, after the shout " << after << " dB, 15 s later " << later);
+    CHECK(std::abs(later - normal) < 1.0F);
+}
+
 TEST_CASE("Distortion focus keeps everything below it clean", "[dsp][distortion]") {
     const auto harmonics = [](float focus) {
         vox::dsp::Distortion d;

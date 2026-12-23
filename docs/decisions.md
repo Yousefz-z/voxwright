@@ -631,3 +631,42 @@ Register mode has to learn them.
 Pitch shifting keeps the speaker's own voice quality and articulation, so
 it can sound clean but not like another person. That needs neural
 conversion (D13, D35, D46).
+
+## D52. Natural Feminine corrects the microphone
+
+*2026-12-23.* Natural Feminine's equalizer was tuned on clean recordings.
+Through a headset microphone the voice came out thin and nasal: against
+recordings of two women it had 9 dB too little at 150 to 300 Hz, 6 to 9 dB
+too much at 600 to 1700 Hz, and 12 dB too little above 7.5 kHz. A fixed
+equalizer cannot fit every microphone, so the voice now learns the tone of
+what it hears and moves it toward natural female speech (Mic Match, see
+[architecture.md](architecture.md#microphone-tone)). It replaces the shelves
+and peaks of the old equalizer.
+
+Mean difference from the women's tone over nine bands, once the voice has
+learned the speaker:
+
+| Speaker | Before (dB) | After (dB) |
+|---|---|---|
+| Headset microphone | 6.5 | 3.2 |
+| Clean recording 1 | 1.3 | 1.0 |
+| Clean recording 2 | 2.4 | 1.3 |
+
+The voice takes 2.6 % of a performance core instead of 2.0 %. The band above
+7.5 kHz stays 9 dB low through the headset: the boost there ends at 8 dB,
+because what such a microphone delivers up there is mostly hiss. The first
+seconds of a new speaker are corrected only in part.
+
+More breath and other vocal tract settings were tried on the same
+recordings and changed the measurements little, so their defaults stay.
+The electric edge at 1 to 4 kHz is slightly lower through the headset
+(periodicity 0.80 and 0.56 before, 0.79 and 0.54 after) but still over the
+women's 0.65 and 0.46: that microphone's own signal is already that
+periodic. This is the main thing left to improve.
+
+The chain's level matching had the same weakness to shouts that Mic Match
+would have had: a shout 30 dB over normal speech made it ignore that speech
+for about 50 s. Both now share one speech detector.
+
+Neural conversion was tried live and dropped for now. It added about 0.3 s
+of delay and got words wrong. The female voice stays signal processing.

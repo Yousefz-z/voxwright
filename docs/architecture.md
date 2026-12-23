@@ -207,6 +207,22 @@ Rejected alternatives:
   equal to the pitch ratio produces the same "chipmunk" sound when a voice
   wants it, so no separate engine is needed.
 
+## Microphone tone
+
+`dsp::ToneMatch` (block `tonematch`, "Mic Match" in the designer) removes
+what a microphone does to a voice. It averages the level of speech in eight
+bands, in dB, over about 20 s of talking, and equalizes the average toward
+that of natural female or male speech. Averaged in dB, a microphone shifts
+the result by its own response whatever is said. Boosts end at 8 to 15 dB
+depending on the band, cuts at 12 dB, and gains move at most 12 dB per
+second. Loudness is measured before and after with the BS.1770 weighting and
+kept. There is no added latency.
+
+`dsp::SpeechActivity` decides what counts as speech for this block and for
+the chain's level matching: at least 10 dB over the room noise and within
+24 dB of the recent peak, which fades by 3 dB per second of sound, so that a
+shout does not turn the normal speech after it into a pause.
+
 ## Noise suppression
 
 RNNoise v0.1.1: 48 kHz native, 10 ms frames (20 ms of latency: one frame to

@@ -3,7 +3,7 @@
   "id": "natural-feminine",
   "name": "Natural Feminine",
   "category": "Natural",
-  "description": "A believable female speaking voice from any voice: learns your pitch and moves it into a female range, with a lighter vocal tract and a touch of breath.",
+  "description": "A believable female speaking voice from any voice: learns your pitch and your microphone, and moves both into a natural female range, with a lighter vocal tract and a touch of breath.",
   "icon": "natural",
   "color": "#4FB3BF",
   "tags": [
@@ -23,6 +23,13 @@
       }
     },
     {
+      "effect": "tonematch",
+      "params": {
+        "target": "Feminine",
+        "amount": 1.0
+      }
+    },
+    {
       "effect": "whisper",
       "params": {
         "mix": 0.06
@@ -32,16 +39,7 @@
       "effect": "eq",
       "params": {
         "lowCut": true,
-        "lowCutHz": 150,
-        "lowShelfDb": 1.5,
-        "lowShelfHz": 290,
-        "mid2Db": 1.5,
-        "mid2Hz": 1200,
-        "mid3Db": -2.5,
-        "mid3Hz": 3600,
-        "midQ": 0.8,
-        "highShelfDb": -1.5,
-        "highShelfHz": 6500
+        "lowCutHz": 120
       }
     },
     {
@@ -87,7 +85,7 @@
       "default": 0.3,
       "targets": [
         {
-          "block": 1,
+          "block": 2,
           "param": "mix",
           "from": 0,
           "to": 0.2,

@@ -172,16 +172,14 @@ TEST_CASE("Natural Feminine lands in a female range from deep and light voices a
             chain->latencySamples() + phrase.audio.size(), phrase.audio.size() - 4800);
         const double median =
             vox::testing::medianVoiced(vox::testing::f0Track(second, 48000.0, 60.0, 600.0));
-        // The voice gets lighter through its formants, not by adding treble:
-        // recordings of women's speech are not brighter than men's overall.
-        const auto first = std::span<const float>(phrase.audio);
-        const double centroidRatio = vox::testing::spectralCentroidHz(second, 48000.0) /
-                                     vox::testing::spectralCentroidHz(first, 48000.0);
-        INFO(base << " Hz speaker: median " << median << " Hz, centroid ratio " << centroidRatio);
+        // Neither dull nor shrill, whatever the speaker's own tone: recordings
+        // of women's speech measured 700 to 900 Hz.
+        const double centroid = vox::testing::spectralCentroidHz(second, 48000.0);
+        INFO(base << " Hz speaker: median " << median << " Hz, centroid " << centroid << " Hz");
         CHECK(median > 180.0);
         CHECK(median < 240.0);
-        CHECK(centroidRatio > 0.7);
-        CHECK(centroidRatio < 1.4);
+        CHECK(centroid > 450.0);
+        CHECK(centroid < 950.0);
         CHECK(vox::testing::allFinite(out));
     }
 }

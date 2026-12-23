@@ -123,6 +123,23 @@ private:
     float release_ = 0.0F;
 };
 
+/// Tells speech from pauses, frame by frame, by level alone. A shout does not
+/// turn the normal speech after it into a pause for long, and a long pause
+/// does not turn room noise into speech.
+class SpeechActivity {
+public:
+    void reset() noexcept {
+        loudestDb_ = -120.0F;
+        floorDb_ = 0.0F;
+    }
+    /// Level of one frame, in dBFS, and its length. True for speech.
+    bool update(float db, float seconds) noexcept;
+
+private:
+    float loudestDb_ = -120.0F;
+    float floorDb_ = 0.0F; ///< Room noise: the quietest recent frames.
+};
+
 /// Measures how loud someone speaks and gives the gain that would bring it to
 /// kReferenceDb. Pauses do not count, and the gain moves slowly, so words
 /// keep their dynamics.
@@ -144,7 +161,7 @@ private:
     std::size_t count_ = 0;
     std::size_t frame_ = 480;
     double speechSeconds_ = 0.0;
-    float loudestDb_ = -120.0F;
+    SpeechActivity activity_;
     float levelDb_ = kReferenceDb;
     float gainDb_ = 0.0F;
 };
