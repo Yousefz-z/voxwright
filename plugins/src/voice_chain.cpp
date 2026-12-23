@@ -72,7 +72,7 @@ void VoiceChain::settle(const PrepareContext& context) {
 }
 
 void VoiceChain::reset() noexcept {
-    for (Block& b : blocks_) {
+    for (const Block& b : blocks_) {
         b.node->reset();
     }
     tone_.reset();
@@ -102,7 +102,7 @@ void VoiceChain::setTone(float bassDb, float trebleDb) noexcept {
 }
 
 void VoiceChain::setBackgroundEnabled(bool enabled) noexcept {
-    for (Block& b : blocks_) {
+    for (const Block& b : blocks_) {
         b.node->setBackgroundEnabled(enabled);
     }
 }

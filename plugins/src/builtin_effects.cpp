@@ -809,9 +809,9 @@ void registerSpace(EffectRegistry& r) {
          }});
 }
 
-// ---------------------------------------------------------------- dynamics and texture
+// ---------------------------------------------------------------- dynamics
 
-void registerDynamicsAndTexture(EffectRegistry& r) {
+void registerDynamics(EffectRegistry& r) {
     EffectDescriptor compressor{"compressor",
                                 "Compressor",
                                 "Dynamics",
@@ -882,7 +882,11 @@ void registerDynamicsAndTexture(EffectRegistry& r) {
                  e.setAmount(v[1]);
              }
          }});
+}
 
+// ---------------------------------------------------------------- texture
+
+void registerTexture(EffectRegistry& r) {
     EffectDescriptor whisper{"whisper",
                              "Whisper",
                              "Synthesis",
@@ -982,7 +986,8 @@ void registerBuiltinEffects(EffectRegistry& registry) {
     registerEqAndFilter(registry);
     registerModulation(registry);
     registerSpace(registry);
-    registerDynamicsAndTexture(registry);
+    registerDynamics(registry);
+    registerTexture(registry);
 }
 
 } // namespace vox::plugins

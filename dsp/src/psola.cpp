@@ -81,11 +81,12 @@ void PsolaAnalyzer::prepare(const Config& config) {
     highHistory_.assign(history_.size(), 0.0F);
     // Linear-phase lowpass (Hann-windowed sinc), so low + high = input.
     double sum = 0.0;
-    for (int k = -kSplitHalf; k <= kSplitHalf; ++k) {
+    for (std::size_t i = 0; i < splitTaps_.size(); ++i) {
+        const int k = static_cast<int>(i) - kSplitHalf;
         const double x = kTwoPiD * kSplitHz / config.sampleRate * k;
         const double w = 0.5 + 0.5 * std::cos(kPiD * k / (kSplitHalf + 1));
         const double tap = (k == 0 ? 1.0 : std::sin(x) / x) * w;
-        splitTaps_[static_cast<std::size_t>(k + kSplitHalf)] = static_cast<float>(tap);
+        splitTaps_[i] = static_cast<float>(tap);
         sum += tap;
     }
     for (float& tap : splitTaps_) {
@@ -114,7 +115,7 @@ void PsolaAnalyzer::write(std::span<const float> input) noexcept {
         const std::int64_t centre = written_ - kSplitHalf;
         float low = splitTaps_[kSplitHalf] * at(centre);
         for (int k = 1; k <= kSplitHalf; ++k) {
-            low += splitTaps_[static_cast<std::size_t>(kSplitHalf + k)] *
+            low += splitTaps_[static_cast<std::size_t>(kSplitHalf) + static_cast<std::size_t>(k)] *
                    (at(centre - k) + at(centre + k));
         }
         lowHistory_[static_cast<std::size_t>(centre) & historyMask_] = low;
@@ -491,7 +492,8 @@ PsolaVoice::Grain PsolaVoice::chooseGrain(const PsolaAnalyzer& analyzer,
         }
     }
     const auto& mean = kPeriodMean[count - 1];
-    const double overlap = std::max(1.0, grain.period / formantRatio_ / grain.spacing);
+    const double overlap =
+        std::max(1.0, grain.period / static_cast<double>(formantRatio_) / grain.spacing);
     // Near the original pitch the grains line up again and need no change.
     const double moved = std::clamp(
         std::abs(static_cast<double>(formantRatio_) * grain.period / grain.spacing - 1.0) / 0.06,
@@ -590,7 +592,7 @@ void PsolaVoice::render(const PsolaAnalyzer& analyzer, double horizon) noexcept 
             // wanders so it does not turn into a clean octave.
             const double growl = static_cast<double>(growl_) *
                                  (0.8 + 0.2 * static_cast<double>(random_.nextBipolar()));
-            const double rough = static_cast<double>(roughness_);
+            const auto rough = static_cast<double>(roughness_);
             const double weak = 1.0 - 0.75 * growl;
             double level = std::sqrt(2.0 / (1.0 + weak * weak)) *
                            (1.0 + 0.4 * rough * static_cast<double>(random_.nextBipolar()));
