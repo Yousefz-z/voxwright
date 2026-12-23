@@ -567,3 +567,34 @@ against the previous version on the same pinned core; the slowest voices
 The recordings are synthesized speech used only on the development machine;
 none is committed. Measurements find defects, but whether a voice is
 convincing or fun is still decided by listening with real speakers.
+
+## D49. Imported sounds play equally loud
+
+*2026-12-23.* Chat partners could barely hear some sounds. The owner's 28
+imported clips were 33 dB apart in loudness, and the sounds level started at
+-6 dB. Now a clip is brought to the loudness of the built-in sounds
+(-18 LUFS) when it is loaded: one gain, then a limiter at -1 dBFS that takes
+at most 9 dB off, and at most 40 dB of gain. The same clips came out 1.4 dB
+apart. Clips under 400 ms, too short for the loudness meter, are measured as
+if silence followed. The file is never changed, so the setting can be turned
+off per sound.
+
+Sounds imported with an older version keep their level until "Even out
+volumes" is pressed, which also puts their volume sliders back to 0 dB,
+because until then the slider made up for the file. The sounds level starts
+at 0 dB for new installs; a saved level is kept.
+
+Noise suppression in the chat app can still remove sounds that are not
+speech. Voxwright cannot change that, so the Soundboard page explains where
+to turn it off.
+
+## D50. Mouse side buttons through raw input
+
+*2026-12-23.* The two side buttons can be hotkeys on Windows, saved as
+"Mouse4" and "Mouse5". They arrive as raw input, which is a copy of the
+event, and only while a hotkey uses one. A low-level mouse hook would have
+put Voxwright in the path of every mouse movement in a game. The left,
+right, and middle buttons are not offered. macOS is left out: the Carbon
+hotkeys used there know only keys. Checked with injected button events on
+Windows 11: one press and one release per click, and the window under the
+pointer still received them.

@@ -1,5 +1,6 @@
 #include "vox/dsp/meters.hpp"
 
+#include "vox/dsp/dynamics.hpp"
 #include "vox/dsp/math.hpp"
 
 #include <signalsmith-linear/fft.h>
@@ -120,6 +121,52 @@ double integratedLoudness(std::span<const float> mono, double sampleRate) {
     }
     const double relativeGated = gatedMean(loudness(absoluteGated) - 10.0);
     return relativeGated > 0.0 ? loudness(relativeGated) : -std::numeric_limits<double>::infinity();
+}
+
+double clipLoudness(std::span<const float> mono, double sampleRate) {
+    const auto block = static_cast<std::size_t>(0.4 * sampleRate) + 1;
+    if (mono.size() >= block) {
+        return integratedLoudness(mono, sampleRate);
+    }
+    std::vector<float> padded(block, 0.0F);
+    std::ranges::copy(mono, padded.begin());
+    return integratedLoudness(padded, sampleRate);
+}
+
+double levelClip(std::vector<float>& mono, double sampleRate, double targetLufs) {
+    constexpr double kCeilingDb = -1.0;
+    constexpr double kMostLimitingDb = 9.0;
+    constexpr double kMostGainDb = 40.0;
+    const double loudness = clipLoudness(mono, sampleRate);
+    if (!std::isfinite(loudness)) {
+        return 0.0;
+    }
+    float peak = 0.0F;
+    for (const float x : mono) {
+        peak = std::max(peak, std::abs(x));
+    }
+    const double peakDb = 20.0 * std::log10(std::max(static_cast<double>(peak), 1e-9));
+    const double wanted = std::min(targetLufs - loudness, kMostGainDb);
+    // Turning down is always allowed; turning up only as far as the peaks let it.
+    const double gainDb =
+        wanted <= 0.0 ? wanted : std::clamp(kCeilingDb + kMostLimitingDb - peakDb, 0.0, wanted);
+    const double gain = std::pow(10.0, gainDb / 20.0);
+    for (float& x : mono) {
+        x = static_cast<float>(static_cast<double>(x) * gain);
+    }
+    if (peakDb + gainDb > kCeilingDb) {
+        Limiter limiter;
+        limiter.prepare(sampleRate);
+        limiter.setCeilingDb(static_cast<float>(kCeilingDb));
+        const std::size_t latency = limiter.latencySamples();
+        mono.resize(mono.size() + latency, 0.0F);
+        for (std::size_t pos = 0; pos < mono.size(); pos += 512) {
+            limiter.process(
+                std::span<float>(mono).subspan(pos, std::min<std::size_t>(512, mono.size() - pos)));
+        }
+        mono.erase(mono.begin(), mono.begin() + static_cast<std::ptrdiff_t>(latency));
+    }
+    return gainDb;
 }
 
 // ---------------------------------------------------------------- FeedbackDetector

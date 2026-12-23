@@ -75,6 +75,9 @@ public:
 
     /// Portable text for a key event, or "" for a lone modifier.
     Q_INVOKABLE static QString sequenceFromKey(int key, int modifiers);
+    /// The same for a mouse button (Qt::MouseButton): the two side buttons
+    /// can be hotkeys, the others give "".
+    Q_INVOKABLE static QString sequenceFromMouse(int button, int modifiers);
     /// Text to show for a portable sequence (uses the platform's symbols).
     Q_INVOKABLE static QString displayText(const QString& sequence);
 

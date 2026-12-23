@@ -55,11 +55,11 @@ Module names refer to the layout in [architecture.md](architecture.md):
 
 | Feature (observed behavior) | Priority | Implementation |
 |---|---|---|
-| Multiple soundboards / folders (categories) | M | Boards are named tabs above the sound grid; each holds an ordered grid of sound tiles. Boards can be added, renamed, and removed (never the last one). Saved in `soundboards.json` next to the settings, with the same atomic writes and damaged-file recovery. |
+| Multiple soundboards / folders (categories) | M | Boards are named tabs above the sound grid; each holds an ordered grid of sound tiles. Boards can be added, renamed, and removed (never the last one). Sounds are reordered by dragging their handle, moved by dropping them on another board or in their settings, and found by name across all boards. Saved in `soundboards.json` next to the settings, with the same atomic writes and damaged-file recovery. |
 | Import user audio (MP3, WAV; vendor limit about 20 MB or 8 minutes) | M | Drag and drop or file dialog. Decoding by miniaudio (WAV, MP3, FLAC) and its bundled Vorbis decoder (OGG). Files are copied into the library folder. Limit 50 MB and 10 minutes with a specific error for each limit and for each decode failure. High-quality resampling to 48 kHz with libsamplerate (best sinc). |
 | Loudness normalization on import | N | Optional: measure integrated loudness (ITU-R BS.1770 K-weighting, gated) and store a gain that brings each clip to -16 LUFS. |
-| Per-sound hotkey | M | Global hotkey per sound, set in the sound's settings (section 12). |
-| Per-sound volume | M | dB gain per tile, smoothed. |
+| Per-sound hotkey | M | Global hotkey per sound, set on its tile or in its settings (section 12). |
+| Per-sound volume | M | dB gain per tile, smoothed. Imported clips are also brought to the loudness of the built-in sounds ([D49](decisions.md#d49-imported-sounds-play-equally-loud)). |
 | Play modes: Play/Restart, Play/Stop, Play/Pause, Play/Overlap, hold-to-play loop | M | `engine::SoundboardPlayer` implements all five modes with a voice pool (32 voices), click-free start/stop fades. |
 | Loop toggle | M | Per-sound loop flag with sample-accurate wrap. |
 | Mute other sounds, stop other sounds, mute my voice while this plays | M | Per-sound flags handled in the player: duck other voices, stop them, or duck the processed mic signal. |
@@ -148,11 +148,11 @@ Module names refer to the layout in [architecture.md](architecture.md):
 | Feature (observed behavior) | Priority | Implementation |
 |---|---|---|
 | Hotkey per voice | M | Set in the current-voice panel on the Voices page; the key switches to that voice from any app. |
-| Hotkey per sound | M | Set in the sound's settings, opened from the pencil on its tile. |
+| Hotkey per sound | M | Click the hotkey on the sound's tile, or open its settings with the pencil. |
 | System hotkeys (hear-myself, voice changer on/off, mute, stop all sounds, background on/off) | M | Hotkeys settings page. Also push-to-talk, push-to-mute, random voice, next/previous voice, censor beep. |
 | Work while a game has focus | M | Windows: low-level keyboard hook on a dedicated thread (key-down and key-up, keys are not swallowed). macOS: Carbon `RegisterEventHotKey` (press and release events, no Accessibility permission needed). Linux is a development platform only and reports "global hotkeys unavailable". |
 | Conflict detection | M | A key already in use is refused with a message naming its owner (an action, a voice, or a sound). Saved keys that conflict at startup are dropped with a notification. |
-| Mouse buttons as hotkeys | N | Windows low-level mouse hook for X1/X2 buttons. |
+| Mouse buttons as hotkeys | N | The two side buttons, on Windows, with or without modifiers ([D50](decisions.md#d50-mouse-side-buttons-through-raw-input)). |
 
 ## 13. Settings and first run
 

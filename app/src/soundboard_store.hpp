@@ -21,6 +21,9 @@ struct SoundEntry {
     QString color;
     QString icon;
     QString hotkey; ///< Portable key text, "" for none.
+    /// Imported sounds: bring the clip to the loudness of the built-in ones
+    /// when it is loaded. The file itself is never changed.
+    bool evenVolume = false;
     engine::SoundOptions options;
 };
 

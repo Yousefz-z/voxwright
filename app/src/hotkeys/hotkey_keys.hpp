@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QKeyCombination>
+#include <QString>
 
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,19 @@
 #include <vector>
 
 namespace vox::app {
+
+/// Stand-ins for the side buttons of a mouse, which have no Qt::Key. The
+/// values are in Qt's range for special keys, where Qt defines none.
+inline constexpr auto kMouseButton4 = static_cast<Qt::Key>(0x01fff004);
+inline constexpr auto kMouseButton5 = static_cast<Qt::Key>(0x01fff005);
+[[nodiscard]] bool isMouseButton(Qt::Key key);
+
+/// Portable text of a hotkey ("Ctrl+K", "Ctrl+Mouse4") and back. Text that is
+/// not exactly one key with modifiers gives Qt::Key_unknown.
+[[nodiscard]] QString hotkeyText(QKeyCombination combination);
+[[nodiscard]] QKeyCombination hotkeyFromText(const QString& text);
+/// The text to show, with the platform's names for the modifiers.
+[[nodiscard]] QString hotkeyDisplayText(QKeyCombination combination);
 
 /// Windows virtual-key code for the key of `combination` (VK_*), or nothing
 /// for keys that cannot be a global hotkey. Qt::KeypadModifier selects the

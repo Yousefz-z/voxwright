@@ -1,5 +1,7 @@
 #include "hotkey_keys.hpp"
 
+#include <QKeySequence>
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -10,7 +12,8 @@ namespace {
 using KeyCode = std::pair<Qt::Key, std::uint32_t>;
 
 // Windows virtual-key codes (winuser.h).
-constexpr std::array<KeyCode, 31> kWindowsSpecial{{
+constexpr std::array<KeyCode, 33> kWindowsSpecial{{
+    {kMouseButton4, 0x05},        {kMouseButton5, 0x06}, // VK_XBUTTON1, VK_XBUTTON2
     {Qt::Key_Space, 0x20},        {Qt::Key_PageUp, 0x21},      {Qt::Key_PageDown, 0x22},
     {Qt::Key_End, 0x23},          {Qt::Key_Home, 0x24},        {Qt::Key_Left, 0x25},
     {Qt::Key_Up, 0x26},           {Qt::Key_Right, 0x27},       {Qt::Key_Down, 0x28},
@@ -58,7 +61,60 @@ int offset(Qt::Key key, Qt::Key first) {
     return static_cast<int>(key) - static_cast<int>(first);
 }
 
+/// The modifiers of `combination` as text ending in a separator, or "".
+QString modifierText(QKeyCombination combination, QKeySequence::SequenceFormat format) {
+    const Qt::KeyboardModifiers modifiers =
+        combination.keyboardModifiers() & ~Qt::KeyboardModifiers(Qt::KeypadModifier);
+    if (modifiers == Qt::NoModifier) {
+        return {};
+    }
+    QString text = QKeySequence(QKeyCombination(modifiers, Qt::Key_A)).toString(format);
+    text.chop(1); // the A
+    return text;
+}
+
 } // namespace
+
+bool isMouseButton(Qt::Key key) {
+    return key == kMouseButton4 || key == kMouseButton5;
+}
+
+QString hotkeyText(QKeyCombination combination) {
+    if (isMouseButton(combination.key())) {
+        return modifierText(combination, QKeySequence::PortableText) +
+               (combination.key() == kMouseButton4 ? QStringLiteral("Mouse4")
+                                                   : QStringLiteral("Mouse5"));
+    }
+    return QKeySequence(combination).toString(QKeySequence::PortableText);
+}
+
+QKeyCombination hotkeyFromText(const QString& text) {
+    const auto parse = [](const QString& keys) {
+        const QKeySequence sequence = QKeySequence::fromString(keys, QKeySequence::PortableText);
+        return sequence.count() == 1 ? sequence[0] : QKeyCombination();
+    };
+    for (const auto& [name, button] : {std::pair{QStringLiteral("Mouse4"), kMouseButton4},
+                                       std::pair{QStringLiteral("Mouse5"), kMouseButton5}}) {
+        if (text == name) {
+            return QKeyCombination(Qt::NoModifier, button);
+        }
+        if (text.endsWith(QLatin1Char('+') + name)) {
+            const QKeyCombination held = parse(text.chopped(name.size()) + QLatin1Char('A'));
+            return held.key() == Qt::Key_A ? QKeyCombination(held.keyboardModifiers(), button)
+                                           : QKeyCombination();
+        }
+    }
+    return parse(text);
+}
+
+QString hotkeyDisplayText(QKeyCombination combination) {
+    if (isMouseButton(combination.key())) {
+        return modifierText(combination, QKeySequence::NativeText) +
+               (combination.key() == kMouseButton4 ? QStringLiteral("Mouse 4")
+                                                   : QStringLiteral("Mouse 5"));
+    }
+    return QKeySequence(combination).toString(QKeySequence::NativeText);
+}
 
 bool isModifierKey(Qt::Key key) {
     switch (key) {

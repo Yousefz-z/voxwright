@@ -26,6 +26,7 @@ QJsonObject soundToJson(const SoundEntry& s) {
             {"color", s.color},
             {"icon", s.icon},
             {"hotkey", s.hotkey},
+            {"evenVolume", s.evenVolume},
             {"mode", playModeName(s.options.mode)},
             {"loop", s.options.loop},
             {"gainDb", static_cast<double>(s.options.gainDb)},
@@ -47,6 +48,7 @@ std::optional<SoundEntry> soundFromJson(const QJsonObject& o) {
     s.color = o.value("color").toString(QStringLiteral("#A6ACBF"));
     s.icon = o.value("icon").toString(QStringLiteral("sparkle"));
     s.hotkey = o.value("hotkey").toString();
+    s.evenVolume = o.value("evenVolume").toBool(false);
     s.options.mode = playModeFromName(o.value("mode").toString());
     s.options.loop = o.value("loop").toBool(false);
     s.options.gainDb = static_cast<float>(o.value("gainDb").toDouble(0.0));

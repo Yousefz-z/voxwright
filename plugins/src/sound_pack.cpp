@@ -181,25 +181,7 @@ std::vector<float> finish(std::vector<float> x, double fs) {
     for (std::size_t i = 0; i < fadeOut; ++i) {
         x[x.size() - 1 - i] *= static_cast<float>(i) / static_cast<float>(fadeOut);
     }
-    const double loudness = dsp::integratedLoudness(x, fs);
-    const double gain =
-        std::isfinite(loudness) ? std::pow(10.0, (kBuiltinSoundLufs - loudness) / 20.0) : 1.0;
-    for (float& s : x) {
-        s = static_cast<float>(static_cast<double>(s) * gain);
-    }
-    constexpr float kCeiling = 0.891F; // -1 dBFS
-    if (peakOf(x) > kCeiling) {
-        dsp::Limiter limiter;
-        limiter.prepare(fs);
-        limiter.setCeilingDb(-1.0F);
-        const std::size_t latency = limiter.latencySamples();
-        x.resize(x.size() + latency, 0.0F);
-        for (std::size_t pos = 0; pos < x.size(); pos += 512) {
-            limiter.process(
-                std::span<float>(x).subspan(pos, std::min<std::size_t>(512, x.size() - pos)));
-        }
-        x.erase(x.begin(), x.begin() + static_cast<std::ptrdiff_t>(latency));
-    }
+    dsp::levelClip(x, fs, kBuiltinSoundLufs);
     return x;
 }
 

@@ -37,6 +37,7 @@ QtObject {
         "external": "M14 4 h6 v6 M20 4 l-9 9 M18 14 v5 a1 1 0 0 1 -1 1 h-12 a1 1 0 0 1 -1 -1 v-12 a1 1 0 0 1 1 -1 h5",
         "soundboard": "M4 4 h6 v6 h-6 Z M14 4 h6 v6 h-6 Z M4 14 h6 v6 h-6 Z M14 14 h6 v6 h-6 Z",
         "keyboard": "M3 7 h18 v11 h-18 Z M6.5 10.5 h1 M10 10.5 h1 M13.5 10.5 h1 M17 10.5 h0.5 M6.5 13.5 h1 M10 13.5 h1 M13.5 13.5 h1 M17 13.5 h0.5 M8 16 h8",
+        "drag": "M7 8 h10 M7 12 h10 M7 16 h10",
         "plus": "M12 5 v14 M5 12 h14",
         "edit": "M4 20 h4 l11 -11 l-4 -4 l-11 11 Z M13.5 6.5 l4 4",
         "stop": "M7 7 h10 v10 h-10 Z",

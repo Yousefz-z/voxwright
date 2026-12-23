@@ -244,3 +244,30 @@ TEST_CASE("Distortion focus keeps everything below it clean", "[dsp][distortion]
     INFO("harmonic energy " << full << " full band, " << focused << " above 800 Hz only");
     CHECK(focused < 0.5 * full);
 }
+
+TEST_CASE("Clips of any level and length come out equally loud", "[dsp][loudness][clip]") {
+    const double seconds = GENERATE(0.15, 0.39, 0.41, 3.0);
+    const float level = GENERATE(-40.0F, -18.0F, 0.0F, 9.0F);
+    auto clip = vox::testing::sine(700.0, seconds, kFs, vox::dsp::dbToGain(level));
+    const std::size_t length = clip.size();
+    const double gain = vox::dsp::levelClip(clip, kFs, -18.0);
+    INFO(seconds << " s at " << level << " dB: gain " << gain);
+    CHECK(clip.size() == length);
+    CHECK(vox::testing::peakAbs(clip) <= 0.892F);
+    CHECK(vox::dsp::clipLoudness(clip, kFs) == Approx(-18.0).margin(0.6));
+}
+
+TEST_CASE("Leveling a clip has limits", "[dsp][loudness][clip]") {
+    auto silent = vox::testing::silence(1.0, kFs);
+    CHECK(vox::dsp::levelClip(silent, kFs, -18.0) == 0.0);
+    CHECK(vox::testing::peakAbs(silent) == 0.0F);
+    // Near silence is mostly noise, so it is raised by 40 dB at most.
+    auto faint = vox::testing::sine(700.0, 1.0, kFs, vox::dsp::dbToGain(-63.0F));
+    CHECK(vox::dsp::levelClip(faint, kFs, -18.0) == Approx(40.0));
+    // One click in a quiet clip: the limiter takes at most 9 dB off it.
+    auto clicky = vox::testing::sine(700.0, 2.0, kFs, vox::dsp::dbToGain(-50.0F));
+    clicky[48000] = 0.5F;
+    CHECK(vox::dsp::levelClip(clicky, kFs, -18.0) == Approx(8.0 + 6.02).margin(0.05));
+    CHECK(vox::testing::peakAbs(clicky) <= 0.892F);
+    CHECK(vox::testing::allFinite(clicky));
+}
