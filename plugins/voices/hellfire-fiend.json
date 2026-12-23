@@ -3,25 +3,31 @@
   "id": "hellfire-fiend",
   "name": "Hellfire Fiend",
   "category": "Creature",
-  "description": "A layered, rasping voice with a crackling fire.",
+  "description": "Three voices speaking as one, rasping over a crackling fire.",
   "icon": "creature",
   "color": "#8E5DB8",
   "tags": [
     "demonic",
     "deep"
   ],
-  "outputGainDb": 2.5,
+  "outputGainDb": 0.6,
   "blocks": [
     {
       "effect": "harmonizer",
       "params": {
         "dry": -60.0,
-        "interval1": -9.0,
         "level1": 0.0,
-        "interval2": -21.0,
-        "level2": -5.0,
-        "level3": -60.0,
-        "formant": -5.0
+        "level2": -6.0,
+        "level3": -9.0,
+        "interval1": -5.0,
+        "interval2": -17.0,
+        "interval3": -11.0,
+        "detune": 18.0,
+        "formant": -3.0,
+        "formant2": -1.5,
+        "formant3": 0.0,
+        "growl": 0.6,
+        "roughness": 0.4
       }
     },
     {
@@ -29,24 +35,38 @@
       "params": {
         "mode": "Rectify",
         "drive": 16.0,
-        "mix": 0.35,
+        "mix": 0.3,
         "output": -6.0,
-        "tone": 6000.0
+        "tone": 6500.0,
+        "focus": 350.0
+      }
+    },
+    {
+      "effect": "eq",
+      "params": {
+        "lowCut": true,
+        "lowCutHz": 35,
+        "lowShelfDb": 2.0,
+        "lowShelfHz": 110,
+        "mid1Db": -2.5,
+        "mid1Hz": 450,
+        "mid3Db": 3.0,
+        "mid3Hz": 2800
       }
     },
     {
       "effect": "reverb",
       "params": {
-        "size": 0.7,
-        "decay": 2.2,
-        "mix": 0.2
+        "size": 0.5,
+        "decay": 1.2,
+        "mix": 0.09
       }
     },
     {
       "effect": "ambience",
       "params": {
         "kind": "Fire",
-        "level": -30.0
+        "level": -34.0
       }
     }
   ],
@@ -59,8 +79,8 @@
         {
           "block": 0,
           "param": "interval1",
-          "from": -5,
-          "to": -13,
+          "from": -1,
+          "to": -9,
           "curve": "linear"
         }
       ]
@@ -68,13 +88,27 @@
     {
       "id": "layer",
       "name": "Under-voice",
-      "default": 0.8333,
+      "default": 0.7273,
       "targets": [
         {
           "block": 0,
           "param": "level2",
           "from": -30,
-          "to": 0,
+          "to": 3,
+          "curve": "linear"
+        }
+      ]
+    },
+    {
+      "id": "growl",
+      "name": "Growl",
+      "default": 0.6,
+      "targets": [
+        {
+          "block": 0,
+          "param": "growl",
+          "from": 0,
+          "to": 1,
           "curve": "linear"
         }
       ]
@@ -82,10 +116,10 @@
     {
       "id": "background",
       "name": "Background",
-      "default": 0.7143,
+      "default": 0.619,
       "targets": [
         {
-          "block": 3,
+          "block": 4,
           "param": "level",
           "from": -60,
           "to": -18,

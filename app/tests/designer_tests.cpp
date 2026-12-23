@@ -157,6 +157,7 @@ TEST_CASE("Built-in voices are edited as copies", "[app][designer]") {
     auto* designer = ctx.designer();
     REQUIRE(ctx.voices()->selectVoice(QStringLiteral("deep-baritone")));
     ctx.voices()->setMacro(0, 0.9);
+    const auto builtInBlocks = ctx.voices()->preset(QStringLiteral("deep-baritone"))->blocks.size();
     REQUIRE(designer->editVoice(QStringLiteral("deep-baritone")));
     CHECK(designer->isNew());
     CHECK(designer->name() == QStringLiteral("Deep Baritone (mine)"));
@@ -168,16 +169,16 @@ TEST_CASE("Built-in voices are edited as copies", "[app][designer]") {
     const auto* original = ctx.voices()->preset(QStringLiteral("deep-baritone"));
     REQUIRE(original != nullptr);
     CHECK(original->builtIn);
-    CHECK(original->blocks.size() == 2);
+    CHECK(original->blocks.size() == builtInBlocks);
     CHECK(ctx.voices()->currentName() == QStringLiteral("Deep Baritone (mine)"));
 
     // Editing the copy changes it in place.
     const QString copyId = ctx.voices()->currentVoiceId();
     REQUIRE(designer->editVoice(copyId));
     CHECK_FALSE(designer->isNew());
-    REQUIRE(designer->removeBlock(2).isEmpty());
+    REQUIRE(designer->removeBlock(static_cast<int>(builtInBlocks)).isEmpty());
     REQUIRE(designer->save().isEmpty());
-    CHECK(ctx.voices()->preset(copyId)->blocks.size() == 2);
+    CHECK(ctx.voices()->preset(copyId)->blocks.size() == builtInBlocks);
     CHECK(designer->customVoices().size() == 1);
 }
 

@@ -240,6 +240,118 @@ TEST_CASE("PSOLA register mode moves any speaker to the target and keeps the mel
     }
 }
 
+TEST_CASE("PSOLA leaves no hum in unvoiced sounds with moved formants", "[dsp][psola][unvoiced]") {
+    // Grains at an even spacing turn an "s" into a 200 Hz buzz. Looks for a
+    // line near 200 Hz in the output's envelope spectrum.
+    const double formant = GENERATE(-6.0, -2.0, 3.0, 7.0);
+    auto shifter = makePsola();
+    shifter.setPitchSemitones(4.0F);
+    shifter.setFormantSemitones(static_cast<float>(formant));
+    const auto out = run(shifter, vox::testing::whiteNoise(3.0, kFs, 0.3F, 5));
+    const auto x = steady(out, shifter.latencySamples());
+    std::vector<float> envelope(x.begin(), x.end());
+    double mean = 0.0;
+    for (float& v : envelope) {
+        v = std::abs(v);
+        mean += static_cast<double>(v);
+    }
+    mean /= static_cast<double>(envelope.size());
+    for (float& v : envelope) {
+        v -= static_cast<float>(mean);
+    }
+    const auto spectrum = vox::testing::powerSpectrumDb(envelope, 8192);
+    const auto bin = [](double hz) {
+        return static_cast<std::size_t>(hz * 8192.0 / kFs);
+    };
+    const double peak = *std::max_element(spectrum.begin() + static_cast<long>(bin(185.0)),
+                                          spectrum.begin() + static_cast<long>(bin(215.0)) + 1);
+    std::vector<double> around(spectrum.begin() + static_cast<long>(bin(120.0)),
+                               spectrum.begin() + static_cast<long>(bin(500.0)));
+    std::sort(around.begin(), around.end());
+    INFO("formant " << formant << ": " << peak << " dB at 200 Hz, median "
+                    << around[around.size() / 2] << " dB");
+    CHECK(peak - around[around.size() / 2] < 4.0);
+}
+
+TEST_CASE("PSOLA has no holes where a voice starts after a high-pitched onset",
+          "[dsp][psola][onset]") {
+    // A creaky start can first be tracked as a very high note. The periods
+    // then jump from short to long; every output moment must still be filled.
+    for (int offset = 0; offset < 8; ++offset) {
+        auto in = vox::testing::whiteNoise(0.3, kFs, 0.05F, 7);
+        const auto high = vox::testing::sine(800.0, 0.02 + 0.001 * offset, kFs, 0.2F);
+        in.insert(in.end(), high.begin(), high.end());
+        const std::size_t voiceStart = in.size();
+        const auto voice = voiceAt(90.0, 0.5);
+        in.insert(in.end(), voice.begin(), voice.end());
+        in.resize(in.size() + 4800, 0.0F);
+        auto shifter = makePsola();
+        shifter.setPitchSemitones(9.0F);
+        shifter.setFormantSemitones(2.5F);
+        const auto out = run(shifter, in);
+        CHECK(shifter.voice().lateSamples() == 0);
+        // 12 ms windows are longer than one period of the 90 Hz voice.
+        const std::size_t window = 576;
+        double quietest = 1e9;
+        for (std::size_t i = voiceStart; i + window < voiceStart + voice.size(); i += window / 2) {
+            quietest = std::min(quietest, vox::testing::rms(std::span<const float>(out).subspan(
+                                              i + shifter.latencySamples(), window)));
+        }
+        INFO("offset " << offset << " ms: quietest 12 ms " << quietest);
+        CHECK(quietest > 0.15 * vox::testing::rms(voice));
+    }
+}
+
+TEST_CASE("PSOLA growl adds an octave below, roughness makes the voice irregular",
+          "[dsp][psola][growl]") {
+    const auto aperiodicityAt = [](float growl, float roughness, double minHz) {
+        auto shifter = makePsola();
+        shifter.setGrowl(growl);
+        shifter.setRoughness(roughness);
+        const auto out = run(shifter, voiceAt(140.0));
+        CHECK(shifter.voice().lateSamples() == 0);
+        return vox::testing::estimateF0(steady(out, shifter.latencySamples()), kFs, minHz, 1100.0);
+    };
+    const auto plain = aperiodicityAt(0.0F, 0.0F, 40.0);
+    const auto growl = aperiodicityAt(1.0F, 0.0F, 40.0);
+    const auto rough = aperiodicityAt(0.0F, 1.0F, 40.0);
+    CHECK(std::abs(vox::testing::centsBetween(plain.hz, 140.0)) < 5.0);
+    CHECK(std::abs(vox::testing::centsBetween(growl.hz, 70.0)) < 50.0);
+    INFO("aperiodicity plain " << plain.aperiodicity << ", rough " << rough.aperiodicity);
+    CHECK(rough.aperiodicity > plain.aperiodicity + 0.05);
+}
+
+TEST_CASE("PSOLA melody widens or flattens intonation around the register",
+          "[dsp][psola][register]") {
+    const auto phrase = vox::testing::synthPhrase(120.0, kFs);
+    std::vector<float> in = phrase.audio;
+    in.insert(in.end(), phrase.audio.begin(), phrase.audio.end());
+    const auto spread = [&](float melody) {
+        auto shifter = makePsola();
+        shifter.setPitchMode(vox::dsp::PitchMode::Register);
+        shifter.setRegisterTarget(200.0F);
+        shifter.setMelody(melody);
+        const auto out = run(shifter, in);
+        const auto second = std::span<const float>(out).subspan(
+            shifter.latencySamples() + phrase.audio.size(), phrase.audio.size() - 4800);
+        std::vector<double> st;
+        for (const double f : vox::testing::f0Track(second, kFs, 60.0, 600.0)) {
+            if (f > 0.0) {
+                st.push_back(12.0 * std::log2(f));
+            }
+        }
+        std::sort(st.begin(), st.end());
+        REQUIRE(st.size() > 20);
+        return st[st.size() * 9 / 10] - st[st.size() / 10];
+    };
+    const double flat = spread(0.3F);
+    const double normal = spread(1.0F);
+    const double lively = spread(1.5F);
+    INFO("spread " << flat << " / " << normal << " / " << lively << " semitones");
+    CHECK(flat < 0.6 * normal);
+    CHECK(lively > 1.2 * normal);
+}
+
 TEST_CASE("PSOLA stays finite and silent-in silent-out on edge cases", "[dsp][psola]") {
     auto shifter = makePsola();
     shifter.setPitchSemitones(7.0F);

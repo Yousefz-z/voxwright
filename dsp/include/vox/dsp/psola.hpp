@@ -1,5 +1,6 @@
 #pragma once
 
+#include "vox/dsp/noise.hpp"
 #include "vox/dsp/pitch_tracker.hpp"
 
 #include <array>
@@ -47,9 +48,22 @@ public:
     /// Interpolated input sample at an absolute fractional position.
     [[nodiscard]] float sampleAt(double position) const noexcept;
 
+    /// The same, from the input below / above kSplitHz. The two add up to
+    /// sampleAt(). They are known up to splitDelay() samples before written().
+    [[nodiscard]] float lowBandAt(double position) const noexcept;
+    [[nodiscard]] float highBandAt(double position) const noexcept {
+        return sampleAt(position) - lowBandAt(position);
+    }
+    [[nodiscard]] static constexpr int splitDelay() noexcept { return kSplitHalf; }
+
     /// Latest mark whose grain (position + period) lies within the written
     /// input, nearest to `position`. Returns false if none is available.
-    [[nodiscard]] bool nearestAvailableMark(double position, Mark& out) const noexcept;
+    /// `age` receives how many marks were placed after it (0 = newest).
+    [[nodiscard]] bool nearestAvailableMark(double position, Mark& out,
+                                            std::size_t* age = nullptr) const noexcept;
+    /// The mark `age` marks before the newest, if it is stored and its grain
+    /// is fully written.
+    [[nodiscard]] bool markByAge(std::size_t age, Mark& out) const noexcept;
 
     [[nodiscard]] double maxPeriod() const noexcept { return maxPeriod_; }
     [[nodiscard]] double unvoicedPeriod() const noexcept { return unvoicedPeriod_; }
@@ -67,7 +81,14 @@ private:
 
     Config config_{};
     PitchTracker tracker_;
+    // Above about 4 kHz speech is mostly breath noise, below it is mostly
+    // harmonics; the synthesis treats the two differently.
+    static constexpr double kSplitHz = 3800.0;
+    static constexpr int kSplitHalf = 32;
+    std::array<float, 2 * kSplitHalf + 1> splitTaps_{};
+
     std::vector<float> history_;
+    std::vector<float> lowHistory_;
     std::size_t historyMask_ = 0;
     std::int64_t written_ = 0;
     double maxPeriod_ = 640.0;
@@ -84,6 +105,13 @@ private:
 
 /// Synthesis half: overlap-adds two-period grains at the target period.
 /// Formants move independently by resampling each grain before it is added.
+///
+/// Repeating a grain unchanged makes its breath noise periodic, which is
+/// heard as buzz. Two measures keep the noise noisy:
+/// * A voiced grain blends the harmonics of the two input periods around it
+///   and takes its band above 4 kHz from a period that was not just used.
+/// * Unvoiced sounds (s, sh, f) with moved formants are rebuilt from many
+///   short grains at random offsets, normalized by their summed power.
 class PsolaVoice {
 public:
     void prepare(const PsolaAnalyzer& analyzer);
@@ -99,6 +127,14 @@ public:
     void setRegisterTarget(float hz) noexcept { registerHz_ = hz; }
     /// Register mode: the speaker's typical pitch as learned so far, in Hz.
     [[nodiscard]] double learnedRegisterHz() const noexcept;
+    /// Register mode: how much of the speaker's melody to keep (1 = all of it,
+    /// 0 = monotone, above 1 = livelier).
+    void setMelody(float amount) noexcept { melody_ = amount; }
+    /// Vocal-cord growl, 0 to 1: every other pulse comes weaker and late, as
+    /// when the false vocal folds join in. Adds a rough octave below.
+    void setGrowl(float amount) noexcept { growl_ = amount; }
+    /// Irregular pulses, 0 to 1: a hoarse, gravelly voice.
+    void setRoughness(float amount) noexcept { roughness_ = amount; }
     /// Scale as a 12-bit mask of allowed pitch classes relative to `key`
     /// (bit 0 = key). `retuneMs` 0 snaps instantly.
     void setScale(int key, std::uint16_t mask, float retuneMs) noexcept;
@@ -112,6 +148,11 @@ public:
     /// [start, start + out.size()) and clears them from the accumulator.
     void emit(std::span<float> out, std::int64_t start, float gain, bool accumulate) noexcept;
 
+    /// How far ahead of the last emitted sample render() has to work.
+    [[nodiscard]] double lookahead() const noexcept { return lookahead_; }
+    /// Different voices over one analysis need different noise.
+    void setNoiseSeed(std::uint32_t seed) noexcept { noiseSeed_ = seed; }
+
     /// Fixed delay between input and output.
     [[nodiscard]] std::int64_t latency() const noexcept { return latency_; }
     /// Output samples lost because a grain arrived after they were emitted
@@ -120,12 +161,33 @@ public:
 
 private:
     [[nodiscard]] double targetRatio(double inputPeriod, double spacingHint) noexcept;
-    void addGrain(const PsolaAnalyzer& analyzer, const PsolaAnalyzer::Mark& mark, double centre,
-                  double outputSpacing) noexcept;
+    struct Grain {
+        double low[2] = {0.0, 0.0}; ///< Input centres of the two blended periods.
+        double blend = 0.0;         ///< 0 = only low[0], 1 = only low[1].
+        double high = 0.0;          ///< Input centre of the band above the split.
+        double period = 0.0;
+    };
+    [[nodiscard]] Grain chooseGrain(const PsolaAnalyzer& analyzer, const PsolaAnalyzer::Mark& mark,
+                                    std::size_t age, double centre) noexcept;
+    void addVoicedGrain(const PsolaAnalyzer& analyzer, const Grain& grain, double centre,
+                        double outputSpacing, double level) noexcept;
+    /// Copies the input at the grain's own time; returns the distance to the
+    /// next one.
+    double addPlainGrain(const PsolaAnalyzer& analyzer, double centre) noexcept;
+    /// Adds one short grain of noise; returns the distance to the next one.
+    double addNoiseGrain(const PsolaAnalyzer& analyzer, double centre) noexcept;
+    /// First output sample a grain may still write to.
+    [[nodiscard]] std::int64_t clampStart(double start) noexcept;
 
     std::vector<float> accumulator_;
+    std::vector<float> noise_;      ///< Sum of the random noise grains.
+    std::vector<float> noisePower_; ///< Sum of their squared windows.
+    FastRandom random_;
+    double lastHigh_ = -1.0; ///< Input period last used for the high band.
     std::size_t mask_ = 0;
     std::int64_t latency_ = 0;
+    double lookahead_ = 0.0;
+    std::uint32_t noiseSeed_ = 0x9E3779B9U;
     double sampleRate_ = 48000.0;
     double synthesisPosition_ = 0.0;
     std::int64_t emitted_ = 0;
@@ -140,6 +202,10 @@ private:
     float retuneMs_ = 0.0F;
     double currentNote_ = -1.0;
     float registerHz_ = 210.0F;
+    float melody_ = 1.0F;
+    float growl_ = 0.0F;
+    float roughness_ = 0.0F;
+    bool weakPulse_ = false;
     double registerLog2_ = -1.0; ///< log2 of the learned typical pitch; < 0 until voiced input
     double registerSeconds_ = 0.0;
     double lastRatio_ = 1.0;
@@ -164,6 +230,9 @@ public:
     void setPitchMode(PitchMode mode) noexcept { voice_.setPitchMode(mode); }
     void setFixedFrequency(float hz) noexcept { voice_.setFixedFrequency(hz); }
     void setRegisterTarget(float hz) noexcept { voice_.setRegisterTarget(hz); }
+    void setMelody(float amount) noexcept { voice_.setMelody(amount); }
+    void setGrowl(float amount) noexcept { voice_.setGrowl(amount); }
+    void setRoughness(float amount) noexcept { voice_.setRoughness(amount); }
     void setScale(int key, std::uint16_t mask, float retuneMs) noexcept {
         voice_.setScale(key, mask, retuneMs);
     }

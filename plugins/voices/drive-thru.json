@@ -10,7 +10,7 @@
     "lofi",
     "funny"
   ],
-  "outputGainDb": 7.7,
+  "outputGainDb": 7.1,
   "blocks": [
     {
       "effect": "eq",

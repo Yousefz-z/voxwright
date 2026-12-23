@@ -9,7 +9,7 @@
   "tags": [
     "cosmic"
   ],
-  "outputGainDb": -1.8,
+  "outputGainDb": -2.4,
   "blocks": [
     {
       "effect": "harmonizer",

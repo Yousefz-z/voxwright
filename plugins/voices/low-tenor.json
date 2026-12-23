@@ -9,13 +9,22 @@
   "tags": [
     "subtle"
   ],
-  "outputGainDb": 0.6,
+  "outputGainDb": 0.2,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": -3,
+        "semitones": -2.5,
         "formant": -1
+      }
+    },
+    {
+      "effect": "eq",
+      "params": {
+        "lowShelfDb": 1.5,
+        "lowShelfHz": 140,
+        "mid3Db": 1.0,
+        "mid3Hz": 3000
       }
     }
   ],
@@ -29,13 +38,13 @@
           "block": 0,
           "param": "semitones",
           "from": 0,
-          "to": -6,
+          "to": -5,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "pitchShiftSemitones": -3
+    "pitchShiftSemitones": -2.5
   }
 }

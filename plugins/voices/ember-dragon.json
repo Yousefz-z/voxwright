@@ -3,45 +3,68 @@
   "id": "ember-dragon",
   "name": "Ember Dragon",
   "category": "Creature",
-  "description": "A huge, smoky dragon breathing fire.",
+  "description": "A huge, growling dragon with smoke in its throat.",
   "icon": "creature",
   "color": "#8E5DB8",
   "tags": [
     "dragon",
     "deep"
   ],
-  "outputGainDb": 2.1,
+  "outputGainDb": -1.7,
   "blocks": [
     {
-      "effect": "pitch",
+      "effect": "harmonizer",
       "params": {
-        "semitones": -12,
-        "formant": -4
+        "dry": -60.0,
+        "level1": 0.0,
+        "level2": -5.0,
+        "level3": -8.0,
+        "interval1": -9.0,
+        "interval2": -19.0,
+        "interval3": -9.0,
+        "formant": -5.0,
+        "formant2": -2.0,
+        "formant3": 6.0,
+        "growl": 0.55,
+        "roughness": 0.35
       }
     },
     {
       "effect": "distortion",
       "params": {
-        "mode": "Fold",
+        "mode": "Tube",
         "drive": 20.0,
-        "mix": 0.3,
+        "mix": 0.35,
         "output": -6.0,
-        "tone": 4500.0
+        "tone": 5500.0,
+        "focus": 300.0
+      }
+    },
+    {
+      "effect": "eq",
+      "params": {
+        "lowCut": true,
+        "lowCutHz": 35,
+        "mid1Db": -3.0,
+        "mid1Hz": 400,
+        "mid3Db": 3.5,
+        "mid3Hz": 2600
       }
     },
     {
       "effect": "reverb",
       "params": {
-        "size": 0.9,
-        "decay": 2.8,
-        "mix": 0.22
+        "size": 0.7,
+        "decay": 1.6,
+        "damping": 5000.0,
+        "mix": 0.1
       }
     },
     {
       "effect": "ambience",
       "params": {
         "kind": "Fire",
-        "level": -28.0
+        "level": -32.0
       }
     }
   ],
@@ -53,9 +76,30 @@
       "targets": [
         {
           "block": 0,
-          "param": "semitones",
-          "from": -8,
-          "to": -16,
+          "param": "interval1",
+          "from": -5,
+          "to": -13,
+          "curve": "linear"
+        },
+        {
+          "block": 0,
+          "param": "interval3",
+          "from": -5,
+          "to": -13,
+          "curve": "linear"
+        }
+      ]
+    },
+    {
+      "id": "growl",
+      "name": "Growl",
+      "default": 0.55,
+      "targets": [
+        {
+          "block": 0,
+          "param": "growl",
+          "from": 0,
+          "to": 1,
           "curve": "linear"
         }
       ]
@@ -63,7 +107,7 @@
     {
       "id": "fire",
       "name": "Fire",
-      "default": 0.4286,
+      "default": 0.5,
       "targets": [
         {
           "block": 1,
@@ -77,10 +121,10 @@
     {
       "id": "background",
       "name": "Background",
-      "default": 0.7273,
+      "default": 0.6364,
       "targets": [
         {
-          "block": 3,
+          "block": 4,
           "param": "level",
           "from": -60,
           "to": -16,
@@ -88,8 +132,5 @@
         }
       ]
     }
-  ],
-  "expect": {
-    "pitchShiftSemitones": -12
-  }
+  ]
 }

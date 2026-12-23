@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "natural-masculine",
+  "name": "Natural Masculine",
+  "category": "Natural",
+  "description": "A believable male speaking voice from any voice: learns your pitch and moves it into a male range, with a longer vocal tract.",
+  "icon": "natural",
+  "color": "#4FB3BF",
+  "tags": [
+    "male",
+    "realistic",
+    "deep"
+  ],
+  "outputGainDb": 0.5,
+  "blocks": [
+    {
+      "effect": "pitch",
+      "params": {
+        "mode": "Register",
+        "targetHz": 112,
+        "formant": -2.8,
+        "melody": 0.95
+      }
+    },
+    {
+      "effect": "eq",
+      "params": {
+        "lowCut": true,
+        "lowCutHz": 60,
+        "mid2Db": 1.0,
+        "mid2Hz": 1500,
+        "mid3Db": 2.5,
+        "mid3Hz": 3000,
+        "highShelfDb": 1.0
+      }
+    }
+  ],
+  "macros": [
+    {
+      "id": "depth",
+      "name": "Depth",
+      "default": 0.5,
+      "targets": [
+        {
+          "block": 0,
+          "param": "targetHz",
+          "from": 139,
+          "to": 85,
+          "curve": "linear"
+        }
+      ]
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "default": 0.5,
+      "targets": [
+        {
+          "block": 0,
+          "param": "formant",
+          "from": -1,
+          "to": -4.6,
+          "curve": "linear"
+        }
+      ]
+    }
+  ],
+  "expect": {
+    "registerHz": 112
+  }
+}

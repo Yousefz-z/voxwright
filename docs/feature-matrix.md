@@ -28,7 +28,7 @@ Module names refer to the layout in [architecture.md](architecture.md):
 
 | Feature (observed behavior) | Priority | Implementation |
 |---|---|---|
-| Large catalog of ready-made voices (vendor claims 100 to 200+), grouped by theme (characters, creatures, devices, environments, gender/age, robots) | M | 55 original voices shipped as JSON presets in `plugins/voices/`, each a layered chain of effect blocks from the registry. Categories: Natural, Character, Creature, Machine, Device, Space, Place, Musical, Utility. Each is verified offline by pitch, loudness, latency, spectral, and distinctness measurements ([voices.md](voices.md)). |
+| Large catalog of ready-made voices (vendor claims 100 to 200+), grouped by theme (characters, creatures, devices, environments, gender/age, robots) | M | 56 original voices shipped as JSON presets in `plugins/voices/`, each a layered chain of effect blocks from the registry. Categories: Natural, Character, Creature, Machine, Device, Space, Place, Musical, Utility. Each is verified offline by pitch, loudness, latency, spectral, and distinctness measurements ([voices.md](voices.md)). |
 | Live switching between voices with no dropout | M | Engine builds the new chain off the audio thread, hands it over through a lock-free mailbox, and crossfades old and new chains over 20 ms. |
 | Per-voice quick sliders (pitch, bass, treble, "space"/reverb, background level) | M | Each preset declares 2 to 4 macro sliders that map to one or more block parameters with linear, exponential, or dB curves. Values persist per voice. |
 | Voice changer master on/off | M | Engine bypass with a click-free crossfade; bound to a system hotkey and the tray menu. |
@@ -49,7 +49,7 @@ Module names refer to the layout in [architecture.md](architecture.md):
 | Name, image, and save a custom voice; edit it later | M | Name, category, one of the category icons, accent color, and description. Saved as one JSON file per voice (the built-in format) in the user data folder's `voices/` ([D27](decisions.md#d27-the-users-voices-are-files-built-in-voices-are-read-only)); a damaged file is renamed `.damaged` and named in a notification. Built-in voices are edited as copies ("Name (mine)") that start where the user has the quick sliders. |
 | Share custom voices | N | Export and import `.voxvoice` files (the same JSON). An import gets a new id and a unique name; each file that fails is named in one notification with the reason. No online hub. |
 | Expose chosen parameters as quick sliders on the voice card | N | The slider button next to any continuous setting adds a quick slider (up to 4) that sweeps the setting's whole range (exponentially for frequencies and times) and starts at its current value. Removing one keeps the value it set. |
-| 140+ separate effect modules | X | Count is not a goal. Voxwright ships 21 general, well-tuned blocks whose parameters span the same space. |
+| 140+ separate effect modules | X | Count is not a goal. Voxwright ships 22 general, well-tuned blocks whose parameters span the same space. |
 
 ## 3. Soundboard
 

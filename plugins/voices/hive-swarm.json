@@ -9,7 +9,7 @@
   "tags": [
     "insect"
   ],
-  "outputGainDb": 6.6,
+  "outputGainDb": 4.9,
   "blocks": [
     {
       "effect": "harmonizer",

@@ -10,7 +10,7 @@
     "ghost",
     "spooky"
   ],
-  "outputGainDb": -1.3,
+  "outputGainDb": -1.7,
   "blocks": [
     {
       "effect": "whisper",

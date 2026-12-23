@@ -9,7 +9,7 @@
   "tags": [
     "loud"
   ],
-  "outputGainDb": 1.4,
+  "outputGainDb": 1.1,
   "blocks": [
     {
       "effect": "eq",

@@ -10,7 +10,7 @@
     "harmony",
     "deep"
   ],
-  "outputGainDb": -2.1,
+  "outputGainDb": -2.6,
   "blocks": [
     {
       "effect": "harmonizer",

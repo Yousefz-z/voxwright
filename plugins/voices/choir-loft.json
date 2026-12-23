@@ -10,7 +10,7 @@
     "choir",
     "singing"
   ],
-  "outputGainDb": 0.5,
+  "outputGainDb": -0.8,
   "blocks": [
     {
       "effect": "harmonizer",

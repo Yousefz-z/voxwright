@@ -10,7 +10,7 @@
     "funny",
     "high"
   ],
-  "outputGainDb": -0.7,
+  "outputGainDb": -1.0,
   "blocks": [
     {
       "effect": "pitch",

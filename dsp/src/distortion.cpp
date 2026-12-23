@@ -23,6 +23,7 @@ void Distortion::prepare(double sampleRate) {
 void Distortion::reset() noexcept {
     oversampler_.reset();
     tone_.reset();
+    focus_.reset();
     dcBlock_.reset();
     crushPhase_ = 0.0F;
     crushHeld_ = 0.0F;
@@ -32,6 +33,14 @@ void Distortion::setToneHz(float hz) noexcept {
     tone_.setCoefficients(designBiquad(BiquadType::Lowpass, sampleRate_,
                                        static_cast<double>(std::clamp(hz, 500.0F, 20000.0F)),
                                        0.707));
+}
+
+void Distortion::setFocusHz(float hz) noexcept {
+    focused_ = hz > 21.0F;
+    // First-order slopes keep the clean and the distorted part in phase.
+    const double w =
+        std::tan(kPiD * static_cast<double>(std::clamp(hz, 20.0F, 2000.0F)) / sampleRate_);
+    focus_.setCoefficients({1.0 / (1.0 + w), -1.0 / (1.0 + w), 0.0, (w - 1.0) / (1.0 + w), 0.0});
 }
 
 float Distortion::shape(float x) const noexcept {
@@ -60,25 +69,26 @@ void Distortion::process(std::span<float> block) noexcept {
     for (float& sample : block) {
         const float drive = dbToGain(drive_.next());
         const float dry = sample;
+        const float focused = focused_ ? focus_.processSample(sample) : sample;
         float wet = 0.0F;
         if (mode_ == Mode::Crush) {
             // Sample-and-hold rate reduction then quantization; aliasing is the point.
             crushPhase_ += 1.0F;
             if (crushPhase_ >= std::max(downsample_, 1.0F)) {
                 crushPhase_ -= std::max(downsample_, 1.0F);
-                crushHeld_ = sample * drive;
+                crushHeld_ = focused * drive;
             }
             const float levels = std::exp2(std::clamp(bits_, 1.0F, 16.0F) - 1.0F);
             wet = std::round(std::clamp(crushHeld_, -1.0F, 1.0F) * levels) / levels;
         } else {
             float a = 0.0F;
             float b = 0.0F;
-            oversampler_.upsample(sample * drive, a, b);
+            oversampler_.upsample(focused * drive, a, b);
             wet = oversampler_.downsample(shape(a), shape(b));
         }
         wet = dcBlock_.processSample(tone_.processSample(wet)) * dbToGain(output_.next());
         const float m = mix_.next();
-        sample = dry + m * (wet - dry);
+        sample = dry + m * (wet - focused);
     }
 }
 

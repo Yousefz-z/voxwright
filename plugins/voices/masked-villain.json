@@ -3,20 +3,22 @@
   "id": "masked-villain",
   "name": "Masked Villain",
   "category": "Character",
-  "description": "A menacing, gravelly voice behind a mask.",
+  "description": "A deep, menacing voice behind a mask.",
   "icon": "character",
   "color": "#E07A5F",
   "tags": [
     "villain",
     "deep"
   ],
-  "outputGainDb": -0.0,
+  "outputGainDb": 5.4,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": -7,
-        "formant": -3
+        "semitones": -6,
+        "formant": -2.5,
+        "growl": 0.05,
+        "roughness": 0.08
       }
     },
     {
@@ -24,9 +26,10 @@
       "params": {
         "mode": "Tube",
         "drive": 18.0,
-        "mix": 0.35,
+        "mix": 0.2,
         "output": -4.0,
-        "tone": 6000.0
+        "tone": 6000.0,
+        "focus": 350.0
       }
     },
     {
@@ -34,15 +37,30 @@
       "params": {
         "frequency": 650.0,
         "feedback": 0.35,
-        "mix": 0.2
+        "mix": 0.16
       }
     },
     {
-      "effect": "reverb",
+      "effect": "eq",
       "params": {
-        "size": 0.25,
-        "decay": 0.6,
-        "mix": 0.12
+        "lowCut": true,
+        "lowCutHz": 45,
+        "lowShelfDb": 4.0,
+        "lowShelfHz": 130,
+        "mid1Db": -2.0,
+        "mid1Hz": 380,
+        "mid3Db": 3.0,
+        "mid3Hz": 2400,
+        "highCut": true,
+        "highCutHz": 8000
+      }
+    },
+    {
+      "effect": "compressor",
+      "params": {
+        "threshold": -24.0,
+        "ratio": 4.0,
+        "makeup": 4.0
       }
     }
   ],
@@ -56,7 +74,14 @@
           "block": 0,
           "param": "semitones",
           "from": -3,
-          "to": -11,
+          "to": -9,
+          "curve": "linear"
+        },
+        {
+          "block": 0,
+          "param": "formant",
+          "from": -1,
+          "to": -4,
           "curve": "linear"
         }
       ]
@@ -64,19 +89,33 @@
     {
       "id": "grit",
       "name": "Grit",
-      "default": 0.4375,
+      "default": 0.2857,
       "targets": [
         {
           "block": 1,
           "param": "mix",
           "from": 0,
-          "to": 0.8,
+          "to": 0.7,
+          "curve": "linear"
+        }
+      ]
+    },
+    {
+      "id": "mask",
+      "name": "Mask",
+      "default": 0.4,
+      "targets": [
+        {
+          "block": 2,
+          "param": "mix",
+          "from": 0,
+          "to": 0.4,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "pitchShiftSemitones": -7
+    "pitchShiftSemitones": -6
   }
 }

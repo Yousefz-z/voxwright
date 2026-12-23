@@ -30,6 +30,12 @@
         "ratio": 2.5,
         "makeup": 3.0
       }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 8
+      }
     }
   ],
   "macros": [

@@ -10,7 +10,7 @@
     "reverb",
     "small"
   ],
-  "outputGainDb": -1.6,
+  "outputGainDb": -1.8,
   "blocks": [
     {
       "effect": "reverb",

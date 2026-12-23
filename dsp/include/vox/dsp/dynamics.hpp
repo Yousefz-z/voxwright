@@ -1,6 +1,7 @@
 #pragma once
 
 #include "vox/dsp/envelope.hpp"
+#include "vox/dsp/svf.hpp"
 
 #include <array>
 #include <cstddef>
@@ -97,6 +98,55 @@ private:
     int holdCounter_ = 0;
     bool open_ = false;
     float gain_ = 0.0F;
+};
+
+/// Turns harsh "s" sounds down: when the band above the crossover is loud
+/// compared with the rest of the voice, that band is reduced.
+class DeEsser {
+public:
+    void prepare(double sampleRate);
+    void reset() noexcept;
+    void setFrequency(float hz) noexcept;
+    /// Largest reduction in dB (0 = off).
+    void setAmountDb(float db) noexcept { amountDb_ = std::max(db, 0.0F); }
+    void process(std::span<float> block) noexcept;
+    [[nodiscard]] float currentReductionDb() const noexcept { return reductionDb_; }
+
+private:
+    double sampleRate_ = 48000.0;
+    StateVariableFilter split_;
+    EnvelopeFollower high_;
+    EnvelopeFollower voice_;
+    float amountDb_ = 8.0F;
+    float reductionDb_ = 0.0F;
+    float attack_ = 0.0F;
+    float release_ = 0.0F;
+};
+
+/// Measures how loud someone speaks and gives the gain that would bring it to
+/// kReferenceDb. Pauses do not count, and the gain moves slowly, so words
+/// keep their dynamics.
+class SpeechLevel {
+public:
+    /// Active-speech RMS the built-in voices were tuned at.
+    static constexpr float kReferenceDb = -18.0F;
+    static constexpr float kMaxGainDb = 24.0F;
+
+    void prepare(double sampleRate);
+    void reset() noexcept;
+    /// Feeds one block and returns the gain in dB to apply from its end on.
+    float update(std::span<const float> block) noexcept;
+    [[nodiscard]] float gainDb() const noexcept { return gainDb_; }
+
+private:
+    double sampleRate_ = 48000.0;
+    double sum_ = 0.0;
+    std::size_t count_ = 0;
+    std::size_t frame_ = 480;
+    double speechSeconds_ = 0.0;
+    float loudestDb_ = -120.0F;
+    float levelDb_ = kReferenceDb;
+    float gainDb_ = 0.0F;
 };
 
 } // namespace vox::dsp

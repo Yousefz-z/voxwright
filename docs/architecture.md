@@ -44,7 +44,7 @@ through Catch2 without a UI or audio device.
 |---|---|---|
 | `core/` | `Result<T>`, typed `Error` with actionable messages, SPSC queue, SPSC ring buffer, object channel (hands heap objects to the audio thread and back) | none |
 | `dsp/` | Biquad/SVF filters, delay lines, LFOs, envelope followers, pitch tracker, PSOLA pitch shifter, spectral shifter, vocoder, FDN reverb, dynamics, distortion, modulation effects, ambience synthesis, loudness meter, feedback detector, RNNoise wrapper, streaming and one-shot resamplers | Signalsmith Stretch (MIT), RNNoise (BSD-3), libsamplerate (BSD-2) |
-| `plugins/` | Effect descriptors (parameter metadata), factory registry, node wrappers, preset and macro model, JSON preset parser, 55 voice presets | nlohmann/json (MIT) |
+| `plugins/` | Effect descriptors (parameter metadata), factory registry, node wrappers, preset and macro model, JSON preset parser, 56 voice presets | nlohmann/json (MIT) |
 | `engine/` | Processing graph, voice chain hot swap, transmit control (mute, push-to-talk, push-to-mute, censor), soundboard player, speech player, mixer buses, output limiters, per-output drift compensation, device loss and recovery, latency breakdown, metering, command and event queues | none |
 | `devices/` | `AudioBackend` interface, miniaudio backend with per-failure error mapping, fake backend (simulated time, injected failures and disconnects), audio file decoding, virtual cable detection | miniaudio (MIT-0) |
 | `app/` | QML UI, view models, global hotkeys, tray, autostart, settings store, text to speech, setup guide with the virtual microphone check | Qt 6.8 (LGPL-3) |
@@ -167,8 +167,13 @@ were built and measured against each other on the same material.
    normalized cross-correlation with the previous mark, so every grain
    starts at the same phase of the cycle. Two-period Hann grains are
    overlap-added at the target period. Formants move independently by
-   resampling each grain before it is added. Unvoiced frames use a fixed
-   5 ms grain spacing so noise passes through unchanged. Grains are
+   resampling each grain before it is added. Each voiced grain blends the
+   harmonics (below 3.8 kHz) of the two input periods around it and takes
+   its breath noise (above) from a period that was not just used, so a
+   repeated period does not turn breath into a tone. Unvoiced sounds pass
+   through unchanged, or, when formants move, are rebuilt from 10 ms grains
+   at uneven random offsets, normalized by their summed power
+   ([D48](decisions.md#d48-voices-are-checked-on-natural-speech)). Grains are
    rendered lazily, just ahead of emission, so each one uses the pitch mark
    nearest its own time and the measured delay equals the reported latency
    (test `PSOLA latency matches the reported value`).

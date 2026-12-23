@@ -523,3 +523,47 @@ is in [LICENSE](../LICENSE) and installed with the app as
 the app keep their own licenses: MIT, MIT-0, BSD, and Qt under LGPL-3.0,
 dynamically linked; none of them sets terms for the project's own code.
 Catch2 (BSL-1.0) is used only by the tests and not shipped.
+
+## D48. Voices are checked on natural speech
+
+*2026-12-23.* The owner found the voices weaker than those of commercial
+voice changers. Until now they were tuned only on a synthetic phrase (D16).
+Rendering sentences from six natural-sounding speakers (four male, two
+female, 84 to 203 Hz) with `vox_render_voice` and measuring the results
+showed defects the phrase had hidden:
+
+* **Hum in s, sh, and f.** Unvoiced grains were 5 ms apart, so any voice
+  with moved formants buzzed at 200 Hz: the envelope showed a line 5 to
+  22 dB above its surroundings, against 0 to 5 dB in the recordings. Noise
+  grains now come at uneven times from scattered positions; the line is at
+  most 6 dB over in the 16 redesigned voices.
+* **Dropouts at word starts.** A creaky start was tracked as an 800 Hz
+  note, and the synthesis then waited up to 10 ms for a period that never
+  came, and clicked. The tracker now needs clear periodicity to start
+  above 350 Hz, and moments no period covers take the input as it is. No
+  output is late on any of the six speakers at four settings.
+* **Metallic breath** from repeating whole periods when the pitch rises:
+  see the pitch engine section of [architecture.md](architecture.md).
+* **Too much presence.** Natural Feminine boosted presence and treble.
+  Against the long-term spectra of the two women it was on average 4 to 7 dB
+  too strong at 2.5 to 3.2 kHz and 2 to 3 dB above that. The new equalizer
+  brings 3.2 kHz to within 2 dB. The match over the whole spectrum improved
+  only slightly (mean error about 5.0 to 4.8 dB), so tone alone does not
+  make the voice convincing.
+
+The voices also gained what they were missing: vocal-cord growl and
+roughness made in the pitch engine (every other pulse weaker and later,
+irregular timing) instead of ring modulation, separate vocal tract sizes for
+layered voices, a melody control in Register mode, distortion that leaves the
+bass clean, a de-esser, and a level match that brings every speaker to the
+level the voices were tuned at and undoes it at the end, so a quiet
+microphone does not weaken distortion and compression. Sixteen voices were
+rebuilt on these and Natural Masculine was added.
+
+The new engine costs about 20 % more CPU summed over all voices, measured
+against the previous version on the same pinned core; the slowest voices
+(Mainframe, Choir Bot) are unchanged.
+
+The recordings are synthesized speech used only on the development machine;
+none is committed. Measurements find defects, but whether a voice is
+convincing or fun is still decided by listening with real speakers.

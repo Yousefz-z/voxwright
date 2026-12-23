@@ -10,29 +10,45 @@
     "announcer",
     "warm"
   ],
-  "outputGainDb": 4.6,
+  "outputGainDb": 5.6,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": -2,
-        "formant": -1
-      }
-    },
-    {
-      "effect": "compressor",
-      "params": {
-        "threshold": -26.0,
-        "ratio": 4.0,
-        "makeup": 6.0
+        "semitones": -2.5,
+        "formant": -1.2,
+        "growl": 0.04
       }
     },
     {
       "effect": "eq",
       "params": {
+        "lowCut": true,
+        "lowCutHz": 45,
         "lowShelfDb": 4.0,
-        "lowShelfHz": 160.0,
-        "highShelfDb": 2.0
+        "lowShelfHz": 130.0,
+        "mid1Db": -3.0,
+        "mid1Hz": 380,
+        "mid3Db": 3.0,
+        "mid3Hz": 3000,
+        "highShelfDb": 2.0,
+        "highShelfHz": 8000
+      }
+    },
+    {
+      "effect": "compressor",
+      "params": {
+        "threshold": -28.0,
+        "ratio": 4.0,
+        "makeup": 7.0,
+        "attack": 8.0,
+        "release": 120.0
+      }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 8
       }
     },
     {
@@ -40,7 +56,7 @@
       "params": {
         "size": 0.6,
         "decay": 1.4,
-        "mix": 0.12
+        "mix": 0.07
       }
     }
   ],
@@ -51,7 +67,7 @@
       "default": 0.5,
       "targets": [
         {
-          "block": 2,
+          "block": 1,
           "param": "lowShelfDb",
           "from": 0,
           "to": 8,
@@ -62,10 +78,10 @@
     {
       "id": "hall",
       "name": "Hall",
-      "default": 0.3,
+      "default": 0.175,
       "targets": [
         {
-          "block": 3,
+          "block": 4,
           "param": "mix",
           "from": 0,
           "to": 0.4,
@@ -75,6 +91,6 @@
     }
   ],
   "expect": {
-    "pitchShiftSemitones": -2
+    "pitchShiftSemitones": -2.5
   }
 }

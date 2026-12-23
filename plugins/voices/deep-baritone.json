@@ -10,19 +10,35 @@
     "deep",
     "male"
   ],
-  "outputGainDb": 0.1,
+  "outputGainDb": 4.8,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": -5,
+        "semitones": -4,
         "formant": -2
       }
     },
     {
       "effect": "eq",
       "params": {
-        "lowShelfDb": 2.0
+        "lowCut": true,
+        "lowCutHz": 45,
+        "lowShelfDb": 2.5,
+        "lowShelfHz": 130,
+        "mid1Db": -2.0,
+        "mid1Hz": 350,
+        "mid3Db": 2.0,
+        "mid3Hz": 3000,
+        "highShelfDb": 1.5
+      }
+    },
+    {
+      "effect": "compressor",
+      "params": {
+        "threshold": -22.0,
+        "ratio": 2.5,
+        "makeup": 2.0
       }
     }
   ],
@@ -36,7 +52,7 @@
           "block": 0,
           "param": "semitones",
           "from": -1,
-          "to": -9,
+          "to": -7,
           "curve": "linear"
         }
       ]
@@ -57,6 +73,6 @@
     }
   ],
   "expect": {
-    "pitchShiftSemitones": -5
+    "pitchShiftSemitones": -4
   }
 }

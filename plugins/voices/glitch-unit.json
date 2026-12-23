@@ -10,7 +10,7 @@
     "glitch",
     "robot"
   ],
-  "outputGainDb": 5.4,
+  "outputGainDb": 5.1,
   "blocks": [
     {
       "effect": "stutter",

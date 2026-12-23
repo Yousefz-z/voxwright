@@ -19,6 +19,10 @@ target_include_directories(vox_voice_report PRIVATE ${PROJECT_SOURCE_DIR}/plugin
 target_link_libraries(vox_voice_report PRIVATE vox::plugins vox::testing)
 vox_target_defaults(vox_voice_report)
 
+add_executable(vox_render_voice bench/voice_render.cpp)
+target_link_libraries(vox_render_voice PRIVATE vox::plugins vox::testing)
+vox_target_defaults(vox_render_voice)
+
 # Renders app/icons/app.svg for the .ico and .icns files (tools/icons).
 if(VOX_BUILD_APP)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Gui Svg)

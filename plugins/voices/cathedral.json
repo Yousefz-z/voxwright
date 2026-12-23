@@ -10,7 +10,7 @@
     "reverb",
     "church"
   ],
-  "outputGainDb": -2.0,
+  "outputGainDb": -2.3,
   "blocks": [
     {
       "effect": "eq",

@@ -10,21 +10,29 @@
     "sea",
     "monster"
   ],
-  "outputGainDb": 0.9,
+  "outputGainDb": -0.0,
   "blocks": [
     {
-      "effect": "pitch",
+      "effect": "harmonizer",
       "params": {
-        "semitones": -14,
-        "formant": -7
+        "dry": -60.0,
+        "level1": 0.0,
+        "level2": -3.0,
+        "level3": -60.0,
+        "interval1": -11.0,
+        "interval2": -23.0,
+        "formant": -6.0,
+        "formant2": -1.0,
+        "growl": 0.3,
+        "roughness": 0.15
       }
     },
     {
       "effect": "filter",
       "params": {
         "mode": "Low-pass",
-        "cutoff": 900.0,
-        "resonance": 1.4
+        "cutoff": 1500.0,
+        "resonance": 1.1
       }
     },
     {
@@ -36,10 +44,19 @@
       }
     },
     {
+      "effect": "reverb",
+      "params": {
+        "size": 0.9,
+        "decay": 2.2,
+        "damping": 1800.0,
+        "mix": 0.13
+      }
+    },
+    {
       "effect": "ambience",
       "params": {
         "kind": "Underwater",
-        "level": -30.0
+        "level": -32.0
       }
     }
   ],
@@ -51,9 +68,9 @@
       "targets": [
         {
           "block": 0,
-          "param": "semitones",
-          "from": -9,
-          "to": -19,
+          "param": "interval1",
+          "from": -7,
+          "to": -15,
           "curve": "linear"
         }
       ]
@@ -61,13 +78,13 @@
     {
       "id": "murk",
       "name": "Murk",
-      "default": 0.5975,
+      "default": 0.4192,
       "targets": [
         {
           "block": 1,
           "param": "cutoff",
-          "from": 3000,
-          "to": 400,
+          "from": 3500,
+          "to": 460,
           "curve": "exponential"
         }
       ]
@@ -75,10 +92,10 @@
     {
       "id": "background",
       "name": "Background",
-      "default": 0.7143,
+      "default": 0.6667,
       "targets": [
         {
-          "block": 3,
+          "block": 4,
           "param": "level",
           "from": -60,
           "to": -18,
@@ -86,8 +103,5 @@
         }
       ]
     }
-  ],
-  "expect": {
-    "pitchShiftSemitones": -14
-  }
+  ]
 }

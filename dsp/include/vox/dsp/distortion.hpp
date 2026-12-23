@@ -21,6 +21,8 @@ public:
     void setDriveDb(float db) noexcept { drive_.setTarget(db); }
     /// Post-shaper low-pass to tame fizz.
     void setToneHz(float hz) noexcept;
+    /// Below this the signal stays clean, so grit does not muddy the bass.
+    void setFocusHz(float hz) noexcept;
     void setMix(float mix) noexcept { mix_.setTarget(mix); }
     void setOutputDb(float db) noexcept { output_.setTarget(db); }
     /// Crush mode only.
@@ -36,6 +38,8 @@ private:
     Mode mode_ = Mode::Soft;
     Oversampler2x oversampler_;
     Biquad tone_;
+    Biquad focus_;
+    bool focused_ = false;
     Biquad dcBlock_;
     SmoothedValue drive_;
     SmoothedValue mix_;

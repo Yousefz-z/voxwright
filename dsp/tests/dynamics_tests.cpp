@@ -1,5 +1,6 @@
 #include "test_helpers.hpp"
 
+#include <vox/dsp/distortion.hpp>
 #include <vox/dsp/dynamics.hpp>
 #include <vox/dsp/meters.hpp>
 #include <vox/dsp/noise.hpp>
@@ -8,6 +9,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+
+#include <numbers>
 
 using Catch::Approx;
 using namespace vox::dsp::test;
@@ -177,4 +180,67 @@ TEST_CASE("Feedback detector flags a howl but not speech or noise", "[dsp][feedb
     CHECK_FALSE(run(vt::synthPhrase(120.0).audio));
     CHECK_FALSE(run(vt::synthPhrase(220.0).audio));
     CHECK_FALSE(run(vt::whiteNoise(1.0, kFs, 0.5F)));
+}
+
+TEST_CASE("De-esser lowers a loud s and leaves vowels alone", "[dsp][dynamics][deesser]") {
+    vox::dsp::DeEsser deesser;
+    deesser.prepare(48000.0);
+    deesser.setAmountDb(10.0F);
+    vox::testing::VoiceSpec spec;
+    spec.seconds = 0.6;
+    spec.peak = 0.3F;
+    const auto vowel = vox::testing::synthVoice(spec);
+    // An "s": noise above 6 kHz, right after the vowel.
+    vox::dsp::Biquad highpass;
+    highpass.setCoefficients(
+        vox::dsp::designBiquad(vox::dsp::BiquadType::Highpass, 48000.0, 6000.0, 0.707));
+    auto hiss = vox::testing::whiteNoise(0.2, 48000.0, 0.3F, 9);
+    highpass.process(hiss);
+    std::vector<float> in = vowel;
+    in.insert(in.end(), hiss.begin(), hiss.end());
+    const auto out = vox::testing::renderOffline(deesser, in, 128);
+    const auto change = [&](std::size_t from, std::size_t count) {
+        return vox::testing::toDb(
+                   vox::testing::rms(std::span<const float>(out).subspan(from, count))) -
+               vox::testing::toDb(
+                   vox::testing::rms(std::span<const float>(in).subspan(from, count)));
+    };
+    CHECK(std::abs(change(9600, 14400)) < 0.5);
+    CHECK(change(vowel.size() + 1440, hiss.size() - 1440) < -6.0);
+}
+
+TEST_CASE("Speech level finds the gain to the reference and ignores pauses",
+          "[dsp][dynamics][level]") {
+    const float level = GENERATE(-36.0F, -18.0F, -8.0F);
+    vox::dsp::SpeechLevel meter;
+    meter.prepare(48000.0);
+    const float amplitude = vox::dsp::dbToGain(level) * std::numbers::sqrt2_v<float>;
+    const auto tone = vox::testing::sine(200.0, 2.0, 48000.0, amplitude);
+    CHECK(meter.gainDb() == 0.0F);
+    static_cast<void>(meter.update(tone));
+    const float gain = meter.gainDb();
+    CHECK(std::abs(gain - (vox::dsp::SpeechLevel::kReferenceDb - level)) < 1.0F);
+    static_cast<void>(meter.update(vox::testing::silence(3.0, 48000.0)));
+    CHECK(meter.gainDb() == gain);
+}
+
+TEST_CASE("Distortion focus keeps everything below it clean", "[dsp][distortion]") {
+    const auto harmonics = [](float focus) {
+        vox::dsp::Distortion d;
+        d.prepare(48000.0);
+        d.setMode(vox::dsp::Distortion::Mode::Soft);
+        d.setDriveDb(24.0F);
+        d.setOutputDb(-6.0F);
+        d.setMix(1.0F);
+        d.setToneHz(20000.0F);
+        d.setFocusHz(focus);
+        const auto out =
+            vox::testing::renderOffline(d, vox::testing::sine(80.0, 1.0, 48000.0, 0.3F), 128);
+        return vox::testing::energyAbove(std::span<const float>(out).subspan(24000), 48000.0,
+                                         160.0);
+    };
+    const double full = harmonics(20.0F);
+    const double focused = harmonics(800.0F);
+    INFO("harmonic energy " << full << " full band, " << focused << " above 800 Hz only");
+    CHECK(focused < 0.5 * full);
 }

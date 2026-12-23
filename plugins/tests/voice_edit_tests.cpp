@@ -48,8 +48,10 @@ std::size_t param(const std::string& effect, const std::string& id) {
 
 TEST_CASE("Quick sliders follow their effect when effects are added, moved, and removed",
           "[plugins][designer]") {
-    // Deep Baritone: [pitch, eq]; both quick sliders drive the pitch block.
+    // Deep Baritone without its compressor: [pitch, eq]; both quick sliders
+    // drive the pitch block.
     VoicePreset v = builtinVoice("deep-baritone");
+    REQUIRE(removeBlock(v, 2));
     REQUIRE(v.blocks.size() == 2);
     REQUIRE(v.macros.size() == 2);
     const auto pitchBefore = resolveBlockParameters(v, 0, {0.8F, 0.2F}, registry());
@@ -167,7 +169,7 @@ TEST_CASE("Copies of built-in voices belong to the user and round-trip through f
     REQUIRE(parsed);
     const VoicePreset& back = parsed.value();
     CHECK(back.id == "custom-abc");
-    REQUIRE(back.blocks.size() == 3);
+    REQUIRE(back.blocks.size() == original.blocks.size() + 1);
     CHECK(back.blocks[2].effect == "tremolo");
     CHECK(back.blocks[2].bypassed);
     REQUIRE(back.macros.size() == copy.macros.size());

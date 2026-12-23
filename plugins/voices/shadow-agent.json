@@ -9,7 +9,7 @@
   "tags": [
     "anonymous"
   ],
-  "outputGainDb": 3.3,
+  "outputGainDb": 3.1,
   "blocks": [
     {
       "effect": "pitch",

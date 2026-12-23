@@ -472,14 +472,14 @@ TEST_CASE("The voice designer builds, saves, lists, and deletes a voice", "[app]
 
     // Add a tremolo from the palette, move it up, give it a quick slider.
     click(window, findItem(window, QStringLiteral("addEffect_tremolo")));
-    REQUIRE(designer->blocks().size() == 3);
-    auto* last = findItem(window, QStringLiteral("block2"));
+    REQUIRE(designer->blocks().size() == 4);
+    auto* last = findItem(window, QStringLiteral("block3"));
     REQUIRE(last != nullptr);
     click(window, findItem(last, QStringLiteral("moveUp")));
-    REQUIRE(designer->draft().blocks[1].effect == "tremolo");
+    REQUIRE(designer->draft().blocks[2].effect == "tremolo");
     // Cards are rebuilt when the chain changes, so look them up each time.
     const auto inTremolo = [&](const char* name) {
-        QQuickItem* card = findItem(window, QStringLiteral("block1"));
+        QQuickItem* card = findItem(window, QStringLiteral("block2"));
         REQUIRE(card != nullptr);
         QQuickItem* item = findItem(card, QString::fromLatin1(name));
         REQUIRE(item != nullptr);
@@ -488,9 +488,9 @@ TEST_CASE("The voice designer builds, saves, lists, and deletes a voice", "[app]
     click(window, inTremolo("expose_rate"));
     CHECK(designer->macros().size() == 3);
     click(window, inTremolo("bypass"));
-    CHECK(designer->draft().blocks[1].bypassed);
+    CHECK(designer->draft().blocks[2].bypassed);
     click(window, inTremolo("bypass"));
-    CHECK_FALSE(designer->draft().blocks[1].bypassed);
+    CHECK_FALSE(designer->draft().blocks[2].bypassed);
 
     // Type a name.
     auto* nameField = findItem(window, QStringLiteral("voiceNameField"));

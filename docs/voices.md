@@ -1,6 +1,6 @@
 # Voices
 
-Voxwright ships 55 original voices. Each is a JSON file in [`plugins/voices/`](../plugins/voices) that chains effect blocks from the registry and exposes one to three quick sliders (macros). Every voice also gets Bass and Treble sliders from the finishing tone stage.
+Voxwright ships 56 original voices. Each is a JSON file in [`plugins/voices/`](../plugins/voices) that chains effect blocks from the registry and exposes one to four quick sliders (macros). Every voice also gets Bass and Treble sliders from the finishing tone stage.
 
 ## Catalogue
 
@@ -8,38 +8,39 @@ Voxwright ships 55 original voices. Each is a JSON file in [`plugins/voices/`](.
 
 | Voice | Description | Blocks | Sliders |
 |---|---|---|---|
-| Bright Alto | Higher pitch and a lighter vocal tract. | pitch + eq | Height, Lightness |
-| Deep Baritone | A lower, fuller version of your own voice. | pitch + eq | Depth, Body |
-| Little Sprout | A small child: high pitch and a short vocal tract. | pitch + eq | Age |
-| Low Tenor | Slightly deeper and calmer; subtle enough for meetings. | pitch | Depth |
-| Natural Feminine | A believable female speaking voice from any voice: learns your pitch and moves it into a female range, with a lighter vocal tract and a touch of breath. | pitch (register) + whisper + eq | Height, Lightness, Breath |
-| Old Timer | Shaky, breathy, and a little hoarse. | pitch + vibrato + whisper + eq | Tremble, Breath |
-| Soprano Lift | A high, airy voice with raised formants. | pitch + eq | Height, Lightness |
+| Bright Alto | A low, clear female voice: learns your pitch and moves it up, with a slightly lighter vocal tract. | pitch (register) + eq + deesser | Height, Lightness |
+| Deep Baritone | A lower, fuller version of your own voice. | pitch + eq + compressor | Depth, Body |
+| Little Sprout | A small child: high pitch and a short vocal tract. | pitch (register) + eq + deesser | Age |
+| Low Tenor | Slightly deeper and calmer; subtle enough for meetings. | pitch + eq | Depth |
+| Natural Feminine | A believable female speaking voice from any voice: learns your pitch and moves it into a female range, with a lighter vocal tract and a touch of breath. | pitch (register) + whisper + eq + deesser | Height, Lightness, Breath |
+| Natural Masculine | A believable male speaking voice from any voice: learns your pitch and moves it into a male range, with a longer vocal tract. | pitch (register) + eq | Depth, Body |
+| Old Timer | Shaky, breathy, and properly hoarse. | pitch + vibrato + whisper + eq | Tremble, Hoarse, Breath |
+| Soprano Lift | A high, airy voice with raised formants. | pitch (register) + whisper + eq + deesser | Height, Lightness |
 
 ### Character
 
 | Voice | Description | Blocks | Sliders |
 |---|---|---|---|
 | Library Whisper | Every word whispered, no matter how you speak. | whisper + eq | Breath |
-| Masked Villain | A menacing, gravelly voice behind a mask. | pitch + distortion + comb + reverb | Menace, Grit |
-| Mountain Giant | An enormous, slow, booming voice. | pitch + eq + reverb | Size, Space |
+| Masked Villain | A deep, menacing voice behind a mask. | pitch + distortion + comb + eq + compressor | Menace, Grit, Mask |
+| Mountain Giant | An enormous, booming voice with a second chest underneath. | harmonizer + eq + compressor + reverb | Size, Chest, Space |
 | Shadow Agent | An anonymous informant: disguised pitch and formants. | pitch + compressor + eq | Disguise |
 | Squeaky Toy | A tiny, sped-up squeak; formants rise with pitch. | pitch | Squeak |
-| Stage Narrator | A warm trailer-announcer voice with polish. | pitch + compressor + eq + reverb | Warmth, Hall |
+| Stage Narrator | A warm trailer-announcer voice with polish. | pitch + eq + compressor + deesser + reverb | Warmth, Hall |
 
 ### Creature
 
 | Voice | Description | Blocks | Sliders |
 |---|---|---|---|
-| Deep Leviathan | A titanic sea beast calling from the depths. | pitch + filter + phaser + ambience | Depth, Murk, Background |
-| Ember Dragon | A huge, smoky dragon breathing fire. | pitch + distortion + reverb + ambience | Size, Fire, Background |
+| Deep Leviathan | A titanic sea beast calling from the depths. | harmonizer + filter + phaser + reverb + ambience | Depth, Murk, Background |
+| Ember Dragon | A huge, growling dragon with smoke in its throat. | harmonizer + distortion + eq + reverb + ambience | Size, Growl, Fire, Background |
 | Frost Wraith | A cold, hollow spirit with icy shimmer. | pitch + whisper + freqshift + reverb | Chill, Hollow |
 | Ghostly Wisp | A breathy apparition echoing through empty halls. | whisper + harmonizer + echo + reverb | Presence, Haunt |
-| Goblin Tinker | A wiry, nasal little goblin. | pitch + ringmod + phaser | Nasal, Buzz |
-| Hellfire Fiend | A layered, rasping voice with a crackling fire. | harmonizer + distortion + reverb + ambience | Depth, Under-voice, Background |
+| Goblin Tinker | A wiry, nasal little goblin with a scratchy throat. | pitch + distortion + eq | Nasal, Small, Rasp |
+| Hellfire Fiend | Three voices speaking as one, rasping over a crackling fire. | harmonizer + distortion + eq + reverb + ambience | Depth, Under-voice, Growl, Background |
 | Hive Swarm | Many tiny voices buzzing as one. | harmonizer + tremolo + ringmod | Buzz, Swarm |
-| Pond Critter | A croaky, resonant swamp frog. | pitch + ringmod + filter + tremolo | Croak |
-| Swamp Ogre | A grumbling ogre from a damp cave. | pitch + distortion + reverb + ambience | Size, Grit, Background |
+| Pond Critter | A croaky, resonant swamp frog. | pitch + tremolo + filter + eq | Croak |
+| Swamp Ogre | A grumbling, gravel-throated ogre from a damp cave. | pitch + distortion + eq + reverb + ambience | Size, Growl, Background |
 
 ### Machine
 
@@ -101,8 +102,8 @@ Voxwright ships 55 original voices. Each is a JSON file in [`plugins/voices/`](.
 
 | Voice | Description | Blocks | Sliders |
 |---|---|---|---|
-| Clean Voice | Your own voice, polished: rumble removed, mud reduced, clarity added. | eq + compressor | Clarity |
-| Radio Host | Broadcast polish: close-mic warmth and steady loudness. | eq + compressor | Warmth |
+| Clean Voice | Your own voice, polished: rumble removed, mud reduced, clarity added. | eq + compressor + deesser | Clarity |
+| Radio Host | Broadcast polish: close-mic warmth and steady loudness. | eq + compressor + deesser | Warmth |
 
 ## How the voices were tuned
 
@@ -134,6 +135,12 @@ measured by `vox_voice_report`. The same measurements run as tests in
   rate reduction; they now end in a 24 dB/octave band filter and measure 38
   to 50 dB down above 4.5 kHz (the input is 24 dB down).
 
+The synthetic phrase cannot show everything, so voices are also rendered
+over recordings of natural speech with
+`vox_render_voice IN.wav OUT_DIR VOICE...` and checked for hum, clicks, and
+tone against real voices
+([D48](decisions.md#d48-voices-are-checked-on-natural-speech)).
+
 Readings to keep in mind: harmonies (Barbershop Trio, Octave Doubler) report
 the common period of the chord as their pitch, so their "pitch shift" is
 about -12 semitones; heavy reverb and ring modulation lower the voiced
@@ -144,86 +151,84 @@ fraction because the pitch tracker sees overlapping or inharmonic partials.
 Produced by `build/release/tools/vox_voice_report` (see
 [architecture.md](architecture.md#reproducing-the-numbers)). "Tail" is the
 level in the final pause relative to the speech; voices with a background or
-reverb have a tail. CPU is the fraction of one core of the 4 vCPU
-development container.
+reverb have a tail. CPU is the fraction of one performance
+core of an i7-14700KF; on its efficiency cores the slowest voice takes 0.19.
 
 
 | Voice | Category | Pitch shift (st) | Output f0 (Hz) | Voiced | Aperiodicity | Brightness (x input) | Loudness change (LU) | Tail (dB) | Tail centroid (Hz) | Latency (ms) | CPU (x real time) | Suggested gain (dB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Android Drift | Machine | +1.07 | 125.7 | 54 % | 0.597 | 1.08 | +0.0 | -240 | 0 | 0.0 | 0.0062 | +5.3 |
-| Assembly Line | Machine | -0.23 | 116.6 | 65 % | 0.325 | 0.97 | -0.0 | -240 | 0 | 30.2 | 0.0210 | +2.5 |
-| Barbershop Trio | Musical | -12.09 | 58.8 | 54 % | 0.567 | 1.09 | -0.0 | -240 | 0 | 30.2 | 0.0230 | -1.9 |
-| Bright Alto | Natural | +4.89 | 156.7 | 60 % | 0.463 | 1.24 | +0.0 | -240 | 0 | 30.2 | 0.0195 | +1.2 |
-| Campfire Story | Place | -0.04 | 117.9 | 67 % | 0.478 | 0.91 | +0.0 | -17 | 221 | 0.0 | 0.0116 | +5.5 |
-| Canyon Shout | Place | -0.30 | 116.1 | 64 % | 0.546 | 1.01 | +0.0 | -15 | 344 | 0.0 | 0.0115 | -0.2 |
-| Cassette Memo | Device | +0.00 | 118.2 | 69 % | 0.362 | 0.70 | +0.0 | -52 | 2844 | 12.1 | 0.0237 | -1.2 |
-| Cathedral | Place | -0.39 | 115.5 | 28 % | 0.561 | 1.00 | +0.0 | -8 | 330 | 0.0 | 0.0077 | -2.0 |
-| Choir Bot | Machine | -8.23 | 73.5 | 6 % | 0.362 | 0.81 | +0.0 | -16 | 297 | 0.0 | 0.0431 | +2.6 |
-| Choir Loft | Musical | -0.22 | 116.7 | 24 % | 0.465 | 1.05 | -0.0 | -12 | 324 | 30.2 | 0.0338 | +0.5 |
-| City Corner | Place | -0.01 | 118.1 | 67 % | 0.547 | 1.09 | -0.0 | -16 | 76 | 0.0 | 0.0112 | +4.1 |
-| Clean Voice | Utility | +0.00 | 118.2 | 68 % | 0.559 | 1.28 | -0.0 | -240 | 0 | 0.0 | 0.0025 | +3.8 |
-| Cockpit Radio | Device | -0.26 | 116.4 | 73 % | 0.460 | 1.07 | -0.0 | -13 | 100 | 0.0 | 0.0236 | +8.4 |
-| Deep Baritone | Natural | -5.04 | 88.3 | 60 % | 0.598 | 0.85 | -0.0 | -240 | 0 | 30.2 | 0.0249 | +0.1 |
-| Deep Leviathan | Creature | -14.06 | 52.5 | 56 % | 0.637 | 0.68 | +0.0 | -20 | 123 | 30.2 | 0.0299 | +0.9 |
-| Deep Underwater | Place | +0.14 | 119.1 | 67 % | 0.575 | 0.89 | +0.0 | -16 | 123 | 12.1 | 0.0202 | +0.7 |
-| Drive-Thru Speaker | Device | -0.18 | 116.9 | 54 % | 0.491 | 1.80 | +0.0 | -240 | 0 | 0.0 | 0.0080 | +7.7 |
-| Ember Dragon | Creature | -12.11 | 58.7 | 46 % | 0.747 | 1.01 | +0.0 | -14 | 238 | 30.2 | 0.0359 | +2.1 |
-| Frost Wraith | Creature | +0.00 | 0.0 | 0 % | 0.700 | 0.90 | -0.0 | -8 | 342 | 30.2 | 0.0466 | +5.8 |
-| Ghostly Wisp | Creature | +0.00 | 0.0 | 0 % | 0.812 | 0.96 | -0.0 | -6 | 328 | 30.2 | 0.0410 | -1.3 |
-| Glitch Unit | Machine | -17.80 | 42.3 | 14 % | 0.595 | 1.01 | +0.0 | -240 | 0 | 0.0 | 0.0044 | +5.4 |
-| Goblin Tinker | Creature | +3.92 | 148.2 | 60 % | 0.730 | 1.59 | -0.0 | -240 | 0 | 30.2 | 0.0256 | +3.7 |
-| Gramophone | Device | -0.07 | 117.7 | 69 % | 0.334 | 1.45 | +0.0 | -49 | 2113 | 12.1 | 0.0222 | +6.3 |
-| Hard Tune | Musical | +0.66 | 122.8 | 67 % | 0.248 | 1.01 | +0.0 | -30 | 228 | 30.2 | 0.0283 | +1.5 |
-| Hellfire Fiend | Creature | -8.10 | 74.0 | 11 % | 0.650 | 0.84 | +0.0 | -19 | 232 | 30.2 | 0.0415 | +2.5 |
-| Hive Swarm | Creature | -0.41 | 115.4 | 12 % | 0.507 | 1.03 | +0.0 | -240 | 0 | 30.2 | 0.0254 | +6.6 |
-| Library Whisper | Character | +0.00 | 0.0 | 0 % | 0.905 | 1.26 | +0.0 | -240 | 0 | 0.0 | 0.0166 | +1.1 |
-| Little Sprout | Natural | +6.90 | 176.1 | 61 % | 0.498 | 1.50 | +0.0 | -240 | 0 | 30.2 | 0.0192 | +0.4 |
-| Low Tenor | Natural | -3.07 | 99.0 | 61 % | 0.571 | 0.95 | -0.0 | -240 | 0 | 30.2 | 0.0182 | +0.6 |
-| Mainframe | Machine | -0.13 | 117.3 | 84 % | 0.286 | 0.59 | +0.0 | -168 | 0 | 0.0 | 0.0514 | -0.4 |
-| Masked Villain | Character | -7.09 | 78.5 | 64 % | 0.510 | 0.70 | +0.0 | -60 | 0 | 30.2 | 0.0410 | -0.0 |
-| Megaphone | Device | -0.25 | 116.5 | 52 % | 0.398 | 2.38 | -0.0 | -60 | 659 | 0.0 | 0.0224 | +1.4 |
-| Mountain Giant | Character | -11.98 | 59.2 | 61 % | 0.612 | 0.59 | -0.0 | -18 | 173 | 30.2 | 0.0258 | -0.9 |
-| Natural Feminine | Natural | +9.43 | 203.8 | 63 % | 0.165 | 1.43 | -0.1 | -240 | 0 | 30.2 | 0.0140* | +4.1 |
-| Nebula Entity | Space | +0.85 | 124.1 | 11 % | 0.560 | 0.94 | -0.0 | -6 | 315 | 30.2 | 0.0389 | -1.8 |
-| Octave Doubler | Musical | -11.53 | 60.7 | 63 % | 0.615 | 0.97 | +0.0 | -240 | 0 | 30.2 | 0.0237 | -2.1 |
-| Old Computer | Machine | +10.76 | 220.0 | 93 % | 0.004 | 0.68 | -0.0 | -47 | 981 | 0.0 | 0.0264 | -5.8 |
-| Old Telephone | Device | -0.01 | 118.1 | 69 % | 0.366 | 1.25 | -0.0 | -240 | 0 | 0.0 | 0.0211 | +4.3 |
-| Old Timer | Natural | -1.97 | 105.4 | 61 % | 0.577 | 0.97 | -0.0 | -240 | 0 | 42.2 | 0.0389 | +0.7 |
-| Orbital Comms | Space | +0.10 | 118.8 | 81 % | 0.491 | 1.47 | +0.0 | -37 | 913 | 0.0 | 0.0084 | +5.6 |
-| Pond Critter | Creature | +3.34 | 143.3 | 9 % | 0.365 | 1.45 | -0.0 | -240 | 0 | 30.2 | 0.0240 | +6.0 |
-| Radio Host | Utility | -0.05 | 117.9 | 67 % | 0.486 | 1.17 | +0.0 | -240 | 0 | 0.0 | 0.0026 | +7.4 |
-| Rainy Window | Place | -0.06 | 117.7 | 73 % | 0.532 | 0.93 | -0.0 | -24 | 863 | 0.0 | 0.0114 | +0.0 |
-| Ring Sentinel | Machine | -12.69 | 56.8 | 13 % | 0.824 | 0.71 | -0.0 | -121 | 0 | 0.0 | 0.0103 | +3.1 |
-| Shadow Agent | Character | -4.04 | 93.6 | 61 % | 0.550 | 1.52 | -0.0 | -240 | 0 | 30.2 | 0.0202 | +3.3 |
-| Soprano Lift | Natural | +8.90 | 197.6 | 60 % | 0.375 | 1.61 | -0.0 | -240 | 0 | 30.2 | 0.0197 | +2.9 |
-| Squeaky Toy | Character | +11.90 | 234.9 | 62 % | 0.545 | 1.96 | -0.0 | -240 | 0 | 30.2 | 0.0183 | -0.7 |
-| Stadium PA | Place | -0.23 | 116.6 | 49 % | 0.540 | 1.33 | -0.0 | -15 | 364 | 0.0 | 0.0122 | +1.0 |
-| Stage Narrator | Character | -2.09 | 104.7 | 70 % | 0.569 | 1.01 | +0.0 | -34 | 211 | 30.2 | 0.0275 | +4.6 |
-| Starship Captain | Space | -0.01 | 118.1 | 67 % | 0.557 | 1.30 | +0.0 | -23 | 289 | 0.0 | 0.0054 | +4.6 |
-| Swamp Ogre | Creature | -8.13 | 73.9 | 69 % | 0.549 | 0.59 | -0.0 | -25 | 226 | 30.2 | 0.0433 | -0.6 |
-| Tiled Bathroom | Place | -0.19 | 116.9 | 76 % | 0.485 | 0.96 | +0.0 | -35 | 258 | 0.0 | 0.0075 | -1.6 |
-| Tin Servant | Machine | -1.23 | 110.0 | 69 % | 0.014 | 0.97 | -0.0 | -240 | 0 | 30.2 | 0.0215 | +2.0 |
-| Void Whisper | Space | +0.00 | 0.0 | 0 % | 0.886 | 0.83 | -0.0 | -6 | 282 | 30.2 | 0.0481 | +0.3 |
-| Walkie-Talkie | Device | +0.66 | 122.7 | 68 % | 0.277 | 1.64 | +0.0 | -44 | 1830 | 0.0 | 0.0194 | +4.7 |
-
-\* Measured on a Windows 11 PC, not in the container (Bright Alto measures
-0.0070 there against 0.0195 above). On that PC Natural Feminine is not among
-the five closest pairs.
+| Android Drift | Machine | +1.07 | 125.8 | 49 % | 0.612 | 1.10 | +0.1 | -240 | 0 | 0.0 | 0.0033 | +5.2 |
+| Assembly Line | Machine | -0.24 | 116.6 | 62 % | 0.346 | 0.97 | +0.1 | -240 | 0 | 30.2 | 0.0091 | +2.4 |
+| Barbershop Trio | Musical | -11.99 | 59.2 | 54 % | 0.560 | 1.11 | +0.0 | -240 | 0 | 30.2 | 0.0109 | -2.5 |
+| Bright Alto | Natural | +6.63 | 173.4 | 62 % | 0.228 | 1.31 | -0.1 | -240 | 0 | 30.2 | 0.0135 | +1.9 |
+| Campfire Story | Place | -0.03 | 118.0 | 67 % | 0.481 | 0.93 | +0.1 | -17 | 189 | 0.0 | 0.0054 | +5.4 |
+| Canyon Shout | Place | -0.29 | 116.3 | 63 % | 0.572 | 1.00 | +0.1 | -15 | 352 | 0.0 | 0.0044 | -0.3 |
+| Cassette Memo | Device | +0.04 | 118.5 | 69 % | 0.369 | 0.71 | +0.1 | -52 | 2794 | 12.1 | 0.0110 | -1.3 |
+| Cathedral | Place | +0.69 | 123.1 | 28 % | 0.553 | 0.97 | +0.0 | -9 | 329 | 0.0 | 0.0034 | -2.3 |
+| Choir Bot | Machine | -8.25 | 73.4 | 6 % | 0.370 | 0.81 | +0.1 | -16 | 298 | 0.0 | 0.0266 | +2.5 |
+| Choir Loft | Musical | +0.85 | 124.2 | 25 % | 0.475 | 1.07 | +0.0 | -12 | 319 | 30.2 | 0.0160 | -0.8 |
+| City Corner | Place | +0.00 | 118.3 | 67 % | 0.559 | 1.11 | -0.0 | -16 | 81 | 0.0 | 0.0050 | +4.1 |
+| Clean Voice | Utility | -0.00 | 118.2 | 67 % | 0.556 | 1.28 | -0.0 | -240 | 0 | 0.0 | 0.0044 | +3.8 |
+| Cockpit Radio | Device | -0.25 | 116.5 | 71 % | 0.477 | 1.09 | -0.0 | -13 | 107 | 0.0 | 0.0097 | +8.4 |
+| Deep Baritone | Natural | -4.07 | 93.5 | 59 % | 0.588 | 1.02 | -0.0 | -240 | 0 | 30.2 | 0.0099 | +4.8 |
+| Deep Leviathan | Creature | -10.03 | 66.3 | 6 % | 0.670 | 0.57 | +0.0 | -21 | 152 | 30.2 | 0.0244 | -0.0 |
+| Deep Underwater | Place | +0.12 | 119.1 | 67 % | 0.596 | 0.90 | +0.1 | -16 | 134 | 12.1 | 0.0125 | +0.6 |
+| Drive-Thru Speaker | Device | -0.21 | 116.8 | 55 % | 0.509 | 1.81 | +0.0 | -240 | 0 | 0.0 | 0.0046 | +7.1 |
+| Ember Dragon | Creature | -8.67 | 71.6 | 3 % | 0.598 | 0.74 | -0.1 | -27 | 185 | 30.2 | 0.0204 | -1.6 |
+| Frost Wraith | Creature | +0.00 | 0.0 | 0 % | 0.819 | 0.83 | +0.0 | -9 | 280 | 30.2 | 0.0194 | +5.2 |
+| Ghostly Wisp | Creature | +0.00 | 0.0 | 0 % | 0.866 | 0.93 | -0.0 | -7 | 331 | 30.2 | 0.0159 | -1.7 |
+| Glitch Unit | Machine | -17.84 | 42.2 | 15 % | 0.585 | 1.00 | +0.0 | -240 | 0 | 0.0 | 0.0024 | +5.1 |
+| Goblin Tinker | Creature | +4.06 | 149.5 | 38 % | 0.754 | 1.10 | -0.1 | -240 | 0 | 30.2 | 0.0136 | -0.6 |
+| Gramophone | Device | -0.03 | 118.0 | 69 % | 0.338 | 1.47 | -0.0 | -49 | 2126 | 12.1 | 0.0106 | +6.1 |
+| Hard Tune | Musical | +0.64 | 122.7 | 63 % | 0.295 | 1.00 | +0.1 | -30 | 231 | 30.2 | 0.0120 | +1.4 |
+| Hellfire Fiend | Creature | -17.15 | 43.9 | 7 % | 0.776 | 0.80 | +0.0 | -28 | 188 | 30.2 | 0.0203 | +0.6 |
+| Hive Swarm | Creature | -0.16 | 117.2 | 14 % | 0.514 | 1.09 | +0.0 | -240 | 0 | 30.2 | 0.0126 | +4.9 |
+| Library Whisper | Character | +0.00 | 0.0 | 0 % | 0.898 | 1.27 | +0.1 | -240 | 0 | 0.0 | 0.0068 | +1.0 |
+| Little Sprout | Natural | +15.35 | 287.0 | 64 % | 0.147 | 1.30 | -0.1 | -240 | 0 | 30.2 | 0.0135 | +1.0 |
+| Low Tenor | Natural | -2.56 | 102.0 | 60 % | 0.622 | 0.90 | +0.0 | -240 | 0 | 30.2 | 0.0093 | +0.2 |
+| Mainframe | Machine | -0.10 | 117.5 | 84 % | 0.292 | 0.60 | +0.1 | -170 | 0 | 0.0 | 0.0294 | -0.5 |
+| Masked Villain | Character | -6.07 | 83.3 | 58 % | 0.523 | 0.94 | -0.1 | -240 | 0 | 30.2 | 0.0152 | +5.5 |
+| Megaphone | Device | -0.22 | 116.7 | 52 % | 0.410 | 2.39 | +0.0 | -60 | 0 | 0.0 | 0.0105 | +1.1 |
+| Mountain Giant | Character | -9.08 | 70.0 | 12 % | 0.647 | 0.91 | -0.1 | -32 | 171 | 30.2 | 0.0162 | +5.5 |
+| Natural Feminine | Natural | +8.84 | 197.0 | 62 % | 0.207 | 1.26 | -0.1 | -240 | 0 | 30.2 | 0.0199 | +2.4 |
+| Natural Masculine | Natural | -1.45 | 108.7 | 59 % | 0.231 | 0.88 | +0.1 | -240 | 0 | 30.2 | 0.0093 | +0.4 |
+| Nebula Entity | Space | +1.12 | 126.1 | 13 % | 0.574 | 0.92 | +0.0 | -7 | 316 | 30.2 | 0.0170 | -2.4 |
+| Octave Doubler | Musical | -11.99 | 59.2 | 63 % | 0.606 | 1.01 | +0.0 | -240 | 0 | 30.2 | 0.0108 | -2.6 |
+| Old Computer | Machine | +10.75 | 220.0 | 93 % | 0.004 | 0.69 | +0.0 | -47 | 994 | 0.0 | 0.0192 | -5.8 |
+| Old Telephone | Device | +0.03 | 118.4 | 69 % | 0.385 | 1.26 | +0.1 | -240 | 0 | 0.0 | 0.0098 | +4.2 |
+| Old Timer | Natural | -1.37 | 109.2 | 40 % | 0.559 | 1.02 | +0.1 | -240 | 0 | 42.2 | 0.0159 | +0.6 |
+| Orbital Comms | Space | +0.09 | 118.8 | 83 % | 0.491 | 1.47 | -0.0 | -37 | 922 | 0.0 | 0.0039 | +5.6 |
+| Pond Critter | Creature | -13.25 | 55.0 | 43 % | 0.375 | 1.32 | +0.1 | -240 | 0 | 30.2 | 0.0113 | +3.8 |
+| Radio Host | Utility | -0.05 | 117.9 | 66 % | 0.475 | 1.13 | -0.0 | -240 | 0 | 0.0 | 0.0034 | +7.4 |
+| Rainy Window | Place | -0.01 | 118.2 | 72 % | 0.550 | 0.93 | +0.0 | -24 | 788 | 0.0 | 0.0053 | -0.0 |
+| Ring Sentinel | Machine | -12.57 | 57.2 | 13 % | 0.822 | 0.71 | -0.1 | -121 | 0 | 0.0 | 0.0044 | +3.2 |
+| Shadow Agent | Character | -4.06 | 93.5 | 59 % | 0.575 | 1.56 | +0.0 | -240 | 0 | 30.2 | 0.0096 | +3.1 |
+| Soprano Lift | Natural | +12.24 | 239.8 | 62 % | 0.170 | 1.20 | -0.0 | -240 | 0 | 30.2 | 0.0195 | +1.9 |
+| Squeaky Toy | Character | +11.96 | 235.9 | 64 % | 0.558 | 1.96 | -0.0 | -240 | 0 | 30.2 | 0.0088 | -1.0 |
+| Stadium PA | Place | -0.16 | 117.2 | 50 % | 0.538 | 1.31 | +0.1 | -15 | 364 | 0.0 | 0.0060 | +0.9 |
+| Stage Narrator | Character | -2.72 | 101.0 | 67 % | 0.588 | 1.07 | -0.0 | -40 | 206 | 30.2 | 0.0148 | +5.6 |
+| Starship Captain | Space | +0.00 | 118.3 | 67 % | 0.547 | 1.32 | +0.1 | -23 | 273 | 0.0 | 0.0030 | +4.5 |
+| Swamp Ogre | Creature | -17.71 | 42.5 | 22 % | 0.451 | 0.78 | +0.1 | -39 | 583 | 30.2 | 0.0187 | -2.4 |
+| Tiled Bathroom | Place | -0.18 | 117.0 | 75 % | 0.484 | 0.94 | +0.0 | -35 | 260 | 0.0 | 0.0032 | -1.8 |
+| Tin Servant | Machine | -1.25 | 110.0 | 66 % | 0.011 | 0.97 | +0.1 | -240 | 0 | 30.2 | 0.0086 | +1.9 |
+| Void Whisper | Space | +0.00 | 0.0 | 0 % | 0.879 | 0.81 | -0.0 | -6 | 291 | 30.2 | 0.0179 | -0.6 |
+| Walkie-Talkie | Device | +0.60 | 122.4 | 68 % | 0.296 | 1.65 | +0.0 | -44 | 1842 | 0.0 | 0.0093 | +4.4 |
 
 Closest pairs (feature distance):
 
 | Distance | Voices |
 |---|---|
-| 0.323 | frost-wraith / ghostly-wisp |
-| 0.388 | low-tenor / old-timer |
-| 0.411 | cathedral / choir-loft |
-| 0.444 | frost-wraith / void-whisper |
-| 0.470 | frost-wraith / nebula-entity |
+| 0.366 | frost-wraith / void-whisper |
+| 0.446 | barbershop-trio / octave-doubler |
+| 0.482 | cathedral / nebula-entity |
+| 0.532 | ghostly-wisp / void-whisper |
+| 0.546 | cathedral / choir-loft |
 
 ## Spectrograms
 
 Input first, then every voice in alphabetical order (0 to 8 kHz, 80 dB range).
-The image predates Natural Feminine; the commands below add it.
+The image predates Natural Feminine, Natural Masculine, and the voices rebuilt
+in D48; the commands below redraw it.
 
 ![Spectrograms of every voice](images/voice-spectrograms.png)
 

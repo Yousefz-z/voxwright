@@ -10,21 +10,38 @@
     "child",
     "kid"
   ],
-  "outputGainDb": 0.4,
+  "outputGainDb": 0.9,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": 7,
-        "formant": 6
+        "mode": "Register",
+        "targetHz": 300,
+        "formant": 5.5,
+        "melody": 1.25
       }
     },
     {
       "effect": "eq",
       "params": {
-        "highShelfDb": 3.0,
         "lowCut": true,
-        "lowCutHz": 150.0
+        "lowCutHz": 190,
+        "lowShelfDb": 1.0,
+        "lowShelfHz": 380,
+        "mid2Db": 1.5,
+        "mid2Hz": 1200,
+        "mid3Db": -2.0,
+        "mid3Hz": 3600,
+        "midQ": 0.8,
+        "highShelfDb": -2.0,
+        "highShelfHz": 6500
+      }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 9,
+        "frequency": 5500
       }
     }
   ],
@@ -37,14 +54,21 @@
         {
           "block": 0,
           "param": "formant",
-          "from": 9,
-          "to": 3,
+          "from": 7.5,
+          "to": 3.5,
+          "curve": "linear"
+        },
+        {
+          "block": 0,
+          "param": "targetHz",
+          "from": 340,
+          "to": 260,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "pitchShiftSemitones": 7
+    "registerHz": 300
   }
 }
