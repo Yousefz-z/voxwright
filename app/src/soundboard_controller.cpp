@@ -1,6 +1,7 @@
 #include "soundboard_controller.hpp"
 
 #include <vox/devices/audio_file.hpp>
+#include <vox/dsp/meters.hpp>
 #include <vox/plugins/sound_pack.hpp>
 
 #include <QDir>
@@ -53,7 +54,7 @@ std::optional<std::vector<float>> cachedRender(const std::string& id) {
     return cache.emplace(id, std::move(rendered).value()).first->second;
 }
 
-Loaded loadSource(const QString& source) {
+Loaded loadSource(const QString& source, bool evenVolume) {
     Loaded out;
     if (source.startsWith(builtinPrefix())) {
         const std::string id = source.mid(builtinPrefix().size()).toStdString();
@@ -72,6 +73,9 @@ Loaded loadSource(const QString& source) {
                                             engine::kEngineRate);
     if (decoded) {
         out.samples = std::move(decoded).value().samples;
+        if (evenVolume) {
+            dsp::levelClip(out.samples, engine::kEngineRate, plugins::kBuiltinSoundLufs);
+        }
     } else {
         out.error = decoded.error();
     }
@@ -114,6 +118,8 @@ QVariant SoundListModel::data(const QModelIndex& index, int role) const {
         return r.mode;
     case LoopRole:
         return r.loop;
+    case BoardRole:
+        return r.board;
     default:
         return {};
     }
@@ -122,10 +128,16 @@ QVariant SoundListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> SoundListModel::roleNames() const {
     return {{SlotRole, "slot"},           {NameRole, "name"},     {ColorRole, "accentColor"},
             {IconRole, "iconName"},       {HotkeyRole, "hotkey"}, {PlayingRole, "playing"},
-            {LoadStateRole, "loadState"}, {ModeRole, "mode"},     {LoopRole, "loop"}};
+            {LoadStateRole, "loadState"}, {ModeRole, "mode"},     {LoopRole, "loop"},
+            {BoardRole, "boardName"}};
 }
 
 void SoundListModel::setRows(std::vector<Row> rows) {
+    if (!rows.empty() && std::ranges::equal(rows, rows_, {}, &Row::slot, &Row::slot)) {
+        rows_ = std::move(rows);
+        emit dataChanged(index(0), index(count() - 1));
+        return;
+    }
     beginResetModel();
     rows_ = std::move(rows);
     endResetModel();
@@ -191,6 +203,7 @@ void SoundboardController::initialize() {
     hotkeys_.restoreSoundHotkeys(keys);
     refreshModel();
     emit boardsChanged();
+    emit unevenCountChanged();
     if (loaded.firstRun) {
         scheduleSave();
     }
@@ -213,7 +226,11 @@ QStringList SoundboardController::boardNames() const {
 }
 
 void SoundboardController::setCurrentBoard(int index) {
-    if (index < 0 || index >= static_cast<int>(data_.boards.size()) || index == current_) {
+    if (index < 0 || index >= static_cast<int>(data_.boards.size())) {
+        return;
+    }
+    setSearch({}); // choosing a board ends the search
+    if (index == current_) {
         return;
     }
     current_ = index;
@@ -243,6 +260,16 @@ const SoundEntry* SoundboardController::findEntry(std::uint32_t slot) const {
     return nullptr;
 }
 
+int SoundboardController::boardOf(std::uint32_t slot) const {
+    for (std::size_t i = 0; i < data_.boards.size(); ++i) {
+        if (std::ranges::any_of(data_.boards[i].sounds,
+                                [slot](const SoundEntry& s) { return s.slot == slot; })) {
+            return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
 QString SoundboardController::soundName(quint32 slot) const {
     const SoundEntry* s = findEntry(slot);
     return s != nullptr ? s->name : QString{};
@@ -259,12 +286,23 @@ std::uint32_t SoundboardController::freeSlot() const {
 
 void SoundboardController::refreshModel() {
     std::vector<SoundListModel::Row> rows;
-    if (current_ < static_cast<int>(data_.boards.size())) {
+    const auto add = [&](const SoundEntry& s, const QString& board) {
+        rows.push_back({s.slot, s.name, s.color, s.icon, HotkeyController::displayText(s.hotkey),
+                        playing_.contains(s.slot),
+                        states_.value(s.slot, SoundListModel::LoadState::Loading),
+                        playModeName(s.options.mode), s.options.loop, board});
+    };
+    if (!search_.isEmpty()) {
+        for (const Board& b : data_.boards) {
+            for (const SoundEntry& s : b.sounds) {
+                if (s.name.contains(search_, Qt::CaseInsensitive)) {
+                    add(s, b.name);
+                }
+            }
+        }
+    } else if (current_ < static_cast<int>(data_.boards.size())) {
         for (const SoundEntry& s : data_.boards[static_cast<std::size_t>(current_)].sounds) {
-            rows.push_back({s.slot, s.name, s.color, s.icon,
-                            HotkeyController::displayText(s.hotkey), playing_.contains(s.slot),
-                            states_.value(s.slot, SoundListModel::LoadState::Loading),
-                            playModeName(s.options.mode), s.options.loop});
+            add(s, {});
         }
     }
     model_.setRows(std::move(rows));
@@ -280,7 +318,7 @@ void SoundboardController::load(const SoundEntry& entry) {
     // The continuation runs on this object's thread, and not at all if this
     // object is gone by then.
     static_cast<void>(
-        QtConcurrent::run(&loadSource, entry.source)
+        QtConcurrent::run(&loadSource, entry.source, entry.evenVolume)
             .then(this, [this, slot, generation](Loaded result) {
                 --loading_;
                 emit loadingChanged();
@@ -313,6 +351,7 @@ void SoundboardController::importFiles(const QList<QUrl>& urls) {
     }
     Board& board = data_.boards[static_cast<std::size_t>(current_)];
     QDir().mkpath(library_);
+    setSearch({}); // show where the new sounds go
     const auto& supported = devices::supportedAudioExtensions();
     for (const QUrl& url : urls) {
         const QFileInfo info(url.isLocalFile() ? url.toLocalFile() : url.toString());
@@ -356,6 +395,7 @@ void SoundboardController::importFiles(const QList<QUrl>& urls) {
         entry.source = copy;
         entry.color = QString::fromLatin1(kPalette[slot % kPalette.size()]);
         entry.icon = QStringLiteral("musical");
+        entry.evenVolume = true;
         board.sounds.push_back(entry);
         load(entry);
     }
@@ -384,6 +424,7 @@ void SoundboardController::removeSound(quint32 slot) {
     forget(entry);
     refreshModel();
     emit playingChanged();
+    emit unevenCountChanged();
     scheduleSave();
 }
 
@@ -418,6 +459,95 @@ void SoundboardController::updateSound(quint32 slot, const QVariantMap& changes)
             *flag = changes.value(name).toBool();
         }
     }
+    if (changes.contains(QStringLiteral("evenVolume")) && !s.source.startsWith(builtinPrefix())) {
+        const bool even = changes.value(QStringLiteral("evenVolume")).toBool();
+        if (even != s.evenVolume) {
+            s.evenVolume = even;
+            load(s);
+            emit unevenCountChanged();
+        }
+    }
+    refreshModel();
+    scheduleSave();
+}
+
+int SoundboardController::unevenCount() const {
+    int count = 0;
+    for (const Board& b : data_.boards) {
+        count += static_cast<int>(std::ranges::count_if(b.sounds, [](const SoundEntry& s) {
+            return !s.evenVolume && !s.source.startsWith(builtinPrefix());
+        }));
+    }
+    return count;
+}
+
+void SoundboardController::evenOutVolumes() {
+    int changed = 0;
+    for (Board& b : data_.boards) {
+        for (SoundEntry& s : b.sounds) {
+            if (!s.evenVolume && !s.source.startsWith(builtinPrefix())) {
+                s.evenVolume = true;
+                s.options.gainDb = 0.0F;
+                load(s);
+                ++changed;
+            }
+        }
+    }
+    if (changed == 0) {
+        return;
+    }
+    refreshModel();
+    emit unevenCountChanged();
+    scheduleSave();
+    notifications_.post(QStringLiteral("even-volumes"), NotificationModel::Level::Info,
+                        changed == 1 ? tr("1 sound now plays as loud as the others")
+                                     : tr("%1 sounds now play equally loud").arg(changed),
+                        tr("Your files were not changed. To make one louder or quieter, or to "
+                           "turn this off for it, open its settings with the pencil."));
+}
+
+void SoundboardController::setSearch(const QString& text) {
+    const QString trimmed = text.trimmed();
+    if (trimmed == search_) {
+        return;
+    }
+    search_ = trimmed;
+    refreshModel();
+    emit searchChanged();
+}
+
+void SoundboardController::moveSound(quint32 slot, int index) {
+    const Located where = find(slot);
+    if (where.sound == nullptr) {
+        return;
+    }
+    auto& sounds = where.board->sounds;
+    const auto from = where.sound - sounds.data();
+    const auto to = std::clamp<std::ptrdiff_t>(index, 0, std::ssize(sounds));
+    const auto begin = sounds.begin();
+    if (to > from + 1) {
+        std::rotate(begin + from, begin + from + 1, begin + to);
+    } else if (to < from) {
+        std::rotate(begin + to, begin + from, begin + from + 1);
+    } else {
+        return; // already there
+    }
+    refreshModel();
+    scheduleSave();
+}
+
+void SoundboardController::moveToBoard(quint32 slot, int board) {
+    const Located where = find(slot);
+    if (where.sound == nullptr || board < 0 || board >= static_cast<int>(data_.boards.size())) {
+        return;
+    }
+    Board& target = data_.boards[static_cast<std::size_t>(board)];
+    if (&target == where.board) {
+        return;
+    }
+    target.sounds.push_back(*where.sound);
+    where.board->sounds.erase(where.board->sounds.begin() +
+                              (where.sound - where.board->sounds.data()));
     refreshModel();
     scheduleSave();
 }
@@ -452,6 +582,8 @@ QVariantMap SoundboardController::soundDetails(quint32 slot) const {
             {QStringLiteral("muteForMe"), s->options.muteForMe},
             {QStringLiteral("hotkey"), s->hotkey},
             {QStringLiteral("hotkeyText"), HotkeyController::displayText(s->hotkey)},
+            {QStringLiteral("evenVolume"), s->evenVolume},
+            {QStringLiteral("board"), boardOf(slot)},
             {QStringLiteral("builtIn"), s->source.startsWith(builtinPrefix())}};
 }
 
@@ -485,6 +617,7 @@ void SoundboardController::removeBoard(int index) {
     emit boardsChanged();
     emit currentBoardChanged();
     emit playingChanged();
+    emit unevenCountChanged();
     scheduleSave();
 }
 

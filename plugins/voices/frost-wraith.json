@@ -10,7 +10,7 @@
     "ghost",
     "cold"
   ],
-  "outputGainDb": 5.8,
+  "outputGainDb": 5.2,
   "blocks": [
     {
       "effect": "pitch",

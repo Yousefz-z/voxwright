@@ -15,9 +15,14 @@ std::size_t nextPowerOfTwo(std::size_t n) {
 }
 
 constexpr float kVoicedThreshold = 0.20F;   // enter voiced below this aperiodicity
-constexpr float kUnvoicedThreshold = 0.35F; // leave voiced above this
-constexpr float kDipThreshold = 0.15F;      // YIN absolute threshold
-constexpr float kSilenceRms = 3.0e-4F;      // about -70 dBFS
+constexpr float kUnvoicedThreshold = 0.40F; // leave voiced above this
+// A vowel starting with a creak can look like a weak, very high note (its
+// formant rings between two slow pulses). Voice may start this high only
+// when it is clearly periodic; sliding up there from below is always fine.
+constexpr float kHighStartHz = 350.0F;
+constexpr float kHighStartThreshold = 0.10F;
+constexpr float kDipThreshold = 0.15F; // YIN absolute threshold
+constexpr float kSilenceRms = 3.0e-4F; // about -70 dBFS
 
 } // namespace
 
@@ -144,7 +149,11 @@ void PitchTracker::analyze() noexcept {
     }
     aperiodicity_ = cmnd_[best];
 
-    const float enter = voiced_ ? kUnvoicedThreshold : kVoicedThreshold;
+    const float hz = static_cast<float>(config_.sampleRate) / static_cast<float>(best * factor_);
+    float enter = voiced_ ? kUnvoicedThreshold : kVoicedThreshold;
+    if (!voiced_ && hz > kHighStartHz) {
+        enter = kHighStartThreshold;
+    }
     if (aperiodicity_ > enter) {
         if (++unvoicedRun_ >= 2 || !voiced_) {
             voiced_ = false;

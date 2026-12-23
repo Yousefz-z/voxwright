@@ -172,18 +172,48 @@ TEST_CASE("Natural Feminine lands in a female range from deep and light voices a
             chain->latencySamples() + phrase.audio.size(), phrase.audio.size() - 4800);
         const double median =
             vox::testing::medianVoiced(vox::testing::f0Track(second, 48000.0, 60.0, 600.0));
-        // Formants rise by about 15 %, as from a shorter vocal tract: the
-        // spectral centroid moves up, without the chipmunk sound of moving
-        // formants with the pitch (about 75 % here).
-        const auto first = std::span<const float>(phrase.audio);
-        const double centroidRatio = vox::testing::spectralCentroidHz(second, 48000.0) /
-                                     vox::testing::spectralCentroidHz(first, 48000.0);
-        INFO(base << " Hz speaker: median " << median << " Hz, centroid ratio " << centroidRatio);
+        // Neither dull nor shrill, whatever the speaker's own tone: recordings
+        // of women's speech measured 700 to 900 Hz.
+        const double centroid = vox::testing::spectralCentroidHz(second, 48000.0);
+        INFO(base << " Hz speaker: median " << median << " Hz, centroid " << centroid << " Hz");
         CHECK(median > 180.0);
         CHECK(median < 240.0);
-        CHECK(centroidRatio > 1.1);
-        CHECK(centroidRatio < 1.6);
+        CHECK(centroid > 450.0);
+        CHECK(centroid < 950.0);
         CHECK(vox::testing::allFinite(out));
+    }
+}
+
+TEST_CASE("Voices sound the same through a quiet and a loud microphone", "[plugins][voices]") {
+    // The voices with distortion or compression react to level; once the
+    // chain knows how loud the speaker is, only the volume may differ.
+    const auto phrase = vox::testing::synthPhrase(120.0);
+    std::vector<float> in;
+    for (int i = 0; i < 3; ++i) {
+        in.insert(in.end(), phrase.audio.begin(), phrase.audio.end());
+    }
+    for (const char* id : {"walkie-talkie", "megaphone", "radio-host", "masked-villain"}) {
+        const auto it = std::find_if(voices().begin(), voices().end(),
+                                     [&](const VoicePreset& v) { return v.id == id; });
+        REQUIRE(it != voices().end());
+        const auto levelAt = [&](float gain) {
+            vox::plugins::VoiceSettings settings;
+            settings.backgroundEnabled = false;
+            auto chain = vox::plugins::VoiceChain::build(*it, settings, EffectRegistry::builtin(),
+                                                         {48000.0, 512, 75.0F})
+                             .value();
+            std::vector<float> scaled = in;
+            for (float& s : scaled) {
+                s *= gain;
+            }
+            const auto out = vox::testing::renderOffline(*chain, scaled, 256);
+            const auto last = std::span<const float>(out).last(phrase.audio.size());
+            return vox::testing::toDb(vox::testing::rms(last) / static_cast<double>(gain));
+        };
+        const double loud = levelAt(1.0F);
+        const double quiet = levelAt(0.1F); // 20 dB down
+        INFO(id << ": loud " << loud << " dB, quiet " << quiet << " dB after undoing the gain");
+        CHECK(std::abs(loud - quiet) < 1.0);
     }
 }
 

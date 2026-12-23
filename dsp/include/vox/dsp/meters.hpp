@@ -45,6 +45,17 @@ private:
 /// absolute (-70 LUFS) and relative (-10 LU) gates. Returns -inf for silence.
 [[nodiscard]] double integratedLoudness(std::span<const float> mono, double sampleRate);
 
+/// Loudness of a whole clip in LUFS. The meter needs 400 ms of signal, so a
+/// shorter clip counts as if silence followed it, which also matches the ear:
+/// a very short sound seems quieter than a longer one of the same level.
+[[nodiscard]] double clipLoudness(std::span<const float> mono, double sampleRate);
+
+/// Brings a clip to `targetLufs`: applies one gain, then limits peaks above
+/// -1 dBFS. A quiet clip with high peaks is raised only until the limiter
+/// would take 9 dB off them, and never by more than 40 dB (that would be
+/// mostly noise). Silent clips stay as they are. Returns the gain in dB.
+double levelClip(std::vector<float>& mono, double sampleRate, double targetLufs);
+
 /// Detects acoustic feedback (howl) on a signal: a single spectral peak that
 /// dominates its neighbourhood, stays at the same frequency, and is loud,
 /// for longer than speech or singing normally holds a pure tone.

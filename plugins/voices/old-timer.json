@@ -3,7 +3,7 @@
   "id": "old-timer",
   "name": "Old Timer",
   "category": "Natural",
-  "description": "Shaky, breathy, and a little hoarse.",
+  "description": "Shaky, breathy, and properly hoarse.",
   "icon": "natural",
   "color": "#4FB3BF",
   "tags": [
@@ -14,30 +14,34 @@
     {
       "effect": "pitch",
       "params": {
-        "semitones": -2,
-        "formant": -1
+        "semitones": -1,
+        "formant": -0.5,
+        "roughness": 0.5,
+        "growl": 0.12
       }
     },
     {
       "effect": "vibrato",
       "params": {
-        "rate": 6.5,
-        "depth": 25.0
+        "rate": 5.5,
+        "depth": 22.0
       }
     },
     {
       "effect": "whisper",
       "params": {
-        "mix": 0.15
+        "mix": 0.18
       }
     },
     {
       "effect": "eq",
       "params": {
         "highCut": true,
-        "highCutHz": 7000.0,
+        "highCutHz": 8000.0,
+        "lowCut": true,
+        "lowCutHz": 110,
         "mid1Db": 2.0,
-        "mid1Hz": 600.0
+        "mid1Hz": 700.0
       }
     }
   ],
@@ -45,13 +49,27 @@
     {
       "id": "tremble",
       "name": "Tremble",
-      "default": 0.4167,
+      "default": 0.44,
       "targets": [
         {
           "block": 1,
           "param": "depth",
           "from": 0,
-          "to": 60,
+          "to": 50,
+          "curve": "linear"
+        }
+      ]
+    },
+    {
+      "id": "hoarse",
+      "name": "Hoarse",
+      "default": 0.5,
+      "targets": [
+        {
+          "block": 0,
+          "param": "roughness",
+          "from": 0,
+          "to": 1,
           "curve": "linear"
         }
       ]
@@ -59,7 +77,7 @@
     {
       "id": "breath",
       "name": "Breath",
-      "default": 0.3,
+      "default": 0.36,
       "targets": [
         {
           "block": 2,
@@ -70,8 +88,5 @@
         }
       ]
     }
-  ],
-  "expect": {
-    "pitchShiftSemitones": -2
-  }
+  ]
 }

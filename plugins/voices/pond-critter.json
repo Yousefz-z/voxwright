@@ -10,20 +10,23 @@
     "frog",
     "funny"
   ],
-  "outputGainDb": 6.0,
+  "outputGainDb": 3.9,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": 2,
-        "formant": -3
+        "semitones": -1,
+        "formant": -2.5,
+        "growl": 0.9,
+        "roughness": 0.25
       }
     },
     {
-      "effect": "ringmod",
+      "effect": "tremolo",
       "params": {
-        "frequency": 32.0,
-        "mix": 0.5
+        "rate": 19.0,
+        "depth": 0.45,
+        "shape": "Sine"
       }
     },
     {
@@ -31,15 +34,15 @@
       "params": {
         "mode": "Band-pass",
         "cutoff": 750.0,
-        "resonance": 3.0,
-        "mix": 0.8
+        "resonance": 2.0,
+        "mix": 0.6
       }
     },
     {
-      "effect": "tremolo",
+      "effect": "eq",
       "params": {
-        "rate": 11.0,
-        "depth": 0.35
+        "mid3Db": 4.0,
+        "mid3Hz": 2200
       }
     }
   ],
@@ -47,13 +50,13 @@
     {
       "id": "croak",
       "name": "Croak",
-      "default": 0.5556,
+      "default": 0.6,
       "targets": [
         {
           "block": 1,
-          "param": "mix",
+          "param": "depth",
           "from": 0,
-          "to": 0.9,
+          "to": 0.75,
           "curve": "linear"
         }
       ]

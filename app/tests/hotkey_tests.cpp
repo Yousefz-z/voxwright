@@ -52,6 +52,44 @@ TEST_CASE("Qt keys map to macOS key codes and Carbon modifiers", "[app][hotkeys]
     CHECK_FALSE(isModifierKey(Qt::Key_Q));
 }
 
+TEST_CASE("Mouse side buttons can be hotkeys", "[app][hotkeys][mouse]") {
+    CHECK(windowsVirtualKey(combo(Qt::NoModifier, kMouseButton4)) == 0x05U);
+    CHECK(windowsVirtualKey(combo(Qt::ControlModifier, kMouseButton5)) == 0x06U);
+    CHECK_FALSE(macVirtualKey(combo(Qt::NoModifier, kMouseButton4)));
+    using Controller = HotkeyController;
+    CHECK(Controller::sequenceFromMouse(Qt::BackButton, 0) == QStringLiteral("Mouse4"));
+    CHECK(
+        Controller::sequenceFromMouse(Qt::ForwardButton, Qt::ControlModifier | Qt::ShiftModifier) ==
+        QStringLiteral("Ctrl+Shift+Mouse5"));
+    CHECK(Controller::sequenceFromMouse(Qt::LeftButton, 0).isEmpty());
+    CHECK(Controller::sequenceFromMouse(Qt::MiddleButton, Qt::ControlModifier).isEmpty());
+    for (const auto keys :
+         {combo(Qt::NoModifier, kMouseButton4), combo(Qt::AltModifier, kMouseButton5),
+          combo(Qt::ControlModifier | Qt::ShiftModifier | Qt::MetaModifier, kMouseButton4),
+          combo(Qt::ControlModifier, Qt::Key_K), combo(Qt::NoModifier, Qt::Key_F13),
+          combo(Qt::KeypadModifier, Qt::Key_5)}) {
+        INFO(hotkeyText(keys).toStdString());
+        CHECK(hotkeyFromText(hotkeyText(keys)) == keys);
+    }
+    for (const char* bad : {"", "Mouse6", "Nonsense+Mouse4", "Ctrl+K, Ctrl+L"}) {
+        INFO(bad);
+        CHECK(hotkeyFromText(QString::fromLatin1(bad)).key() == Qt::Key_unknown);
+    }
+#if !defined(Q_OS_MACOS)
+    CHECK(Controller::displayText(QStringLiteral("Ctrl+Mouse4")) == QStringLiteral("Ctrl+Mouse 4"));
+    TestApp t;
+    auto* hotkeys = t.context().hotkeys();
+    REQUIRE(hotkeys->assignAction(QStringLiteral("mute"), QStringLiteral("Mouse4")).isEmpty());
+    CHECK(hotkeys->assignVoice(QStringLiteral("deep-baritone"), QStringLiteral("Mouse4"))
+              .contains(QStringLiteral("Mouse 4")));
+    REQUIRE(
+        hotkeys->assignVoice(QStringLiteral("deep-baritone"), QStringLiteral("Mouse5")).isEmpty());
+    t.hotkeys().press(combo(Qt::NoModifier, kMouseButton5), true);
+    QCoreApplication::processEvents();
+    CHECK(t.context().voices()->currentVoiceId() == QStringLiteral("deep-baritone"));
+#endif
+}
+
 TEST_CASE("Key events press and release hotkeys, also across new bindings", "[app][hotkeys]") {
     constexpr std::uint32_t kF9 = 0x78;
     constexpr std::uint32_t kF10 = 0x79;

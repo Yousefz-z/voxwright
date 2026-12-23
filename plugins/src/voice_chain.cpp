@@ -41,6 +41,7 @@ Result<std::unique_ptr<VoiceChain>> VoiceChain::build(const VoicePreset& preset,
         block.wet = block.bypassed ? 0.0F : 1.0F;
         chain->blocks_.push_back(std::move(block));
     }
+    chain->speechLevel_.prepare(context.sampleRate);
     chain->tone_.prepare(context.sampleRate);
     chain->tone_.setFrequency(dsp::Equalizer::LowShelf, kBassHz);
     chain->tone_.setFrequency(dsp::Equalizer::HighShelf, kTrebleHz);
@@ -71,10 +72,12 @@ void VoiceChain::settle(const PrepareContext& context) {
 }
 
 void VoiceChain::reset() noexcept {
-    for (Block& b : blocks_) {
+    for (const Block& b : blocks_) {
         b.node->reset();
     }
     tone_.reset();
+    speechLevel_.reset();
+    drive_ = 1.0F;
 }
 
 void VoiceChain::setParameter(std::size_t block, std::size_t param, float value) noexcept {
@@ -99,7 +102,7 @@ void VoiceChain::setTone(float bassDb, float trebleDb) noexcept {
 }
 
 void VoiceChain::setBackgroundEnabled(bool enabled) noexcept {
-    for (Block& b : blocks_) {
+    for (const Block& b : blocks_) {
         b.node->setBackgroundEnabled(enabled);
     }
 }
@@ -117,6 +120,14 @@ std::size_t VoiceChain::latencySamples() const noexcept {
 void VoiceChain::process(std::span<float> block) noexcept {
     for (std::size_t pos = 0; pos < block.size(); pos += maxBlock_) {
         const auto chunk = block.subspan(pos, std::min(maxBlock_, block.size() - pos));
+        const float driveFrom = drive_;
+        drive_ = dsp::dbToGain(speechLevel_.update(chunk));
+        const float driveStep = (drive_ - driveFrom) / static_cast<float>(chunk.size());
+        float drive = driveFrom;
+        for (float& s : chunk) {
+            drive += driveStep;
+            s *= drive;
+        }
         for (Block& b : blocks_) {
             const float target = b.bypassed ? 0.0F : 1.0F;
             if (b.wet == target) {
@@ -136,8 +147,10 @@ void VoiceChain::process(std::span<float> block) noexcept {
             }
         }
         tone_.process(chunk);
+        drive = driveFrom;
         for (float& s : chunk) {
-            s *= outputGain_.next();
+            drive += driveStep;
+            s *= outputGain_.next() / drive;
         }
     }
 }

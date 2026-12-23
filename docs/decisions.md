@@ -523,3 +523,150 @@ is in [LICENSE](../LICENSE) and installed with the app as
 the app keep their own licenses: MIT, MIT-0, BSD, and Qt under LGPL-3.0,
 dynamically linked; none of them sets terms for the project's own code.
 Catch2 (BSL-1.0) is used only by the tests and not shipped.
+
+## D48. Voices are checked on natural speech
+
+*2026-12-23.* The owner found the voices weaker than those of commercial
+voice changers. Until now they were tuned only on a synthetic phrase (D16).
+Rendering sentences from six natural-sounding speakers (four male, two
+female, 84 to 203 Hz) with `vox_render_voice` and measuring the results
+showed defects the phrase had hidden:
+
+* **Hum in s, sh, and f.** Unvoiced grains were 5 ms apart, so any voice
+  with moved formants buzzed at 200 Hz: the envelope showed a line 5 to
+  22 dB above its surroundings, against 0 to 5 dB in the recordings. Noise
+  grains now come at uneven times from scattered positions; the line is at
+  most 6 dB over in the 16 redesigned voices.
+* **Dropouts at word starts.** A creaky start was tracked as an 800 Hz
+  note, and the synthesis then waited up to 10 ms for a period that never
+  came, and clicked. The tracker now needs clear periodicity to start
+  above 350 Hz, and moments no period covers take the input as it is. No
+  output is late on any of the six speakers at four settings.
+* **Metallic breath** from repeating whole periods when the pitch rises:
+  see the pitch engine section of [architecture.md](architecture.md).
+* **Too much presence.** Natural Feminine boosted presence and treble.
+  Against the long-term spectra of the two women it was on average 4 to 7 dB
+  too strong at 2.5 to 3.2 kHz and 2 to 3 dB above that. The new equalizer
+  brings 3.2 kHz to within 2 dB. The match over the whole spectrum improved
+  only slightly (mean error about 5.0 to 4.8 dB), so tone alone does not
+  make the voice convincing.
+
+The voices also gained what they were missing: vocal-cord growl and
+roughness made in the pitch engine (every other pulse weaker and later,
+irregular timing) instead of ring modulation, separate vocal tract sizes for
+layered voices, a melody control in Register mode, distortion that leaves the
+bass clean, a de-esser, and a level match that brings every speaker to the
+level the voices were tuned at and undoes it at the end, so a quiet
+microphone does not weaken distortion and compression. Sixteen voices were
+rebuilt on these and Natural Masculine was added.
+
+The new engine costs about 20 % more CPU summed over all voices, measured
+against the previous version on the same pinned core; the slowest voices
+(Mainframe, Choir Bot) are unchanged.
+
+The recordings are synthesized speech used only on the development machine;
+none is committed. Measurements find defects, but whether a voice is
+convincing or fun is still decided by listening with real speakers.
+
+## D49. Imported sounds play equally loud
+
+*2026-12-23.* Chat partners could barely hear some sounds. The owner's 28
+imported clips were 33 dB apart in loudness, and the sounds level started at
+-6 dB. Now a clip is brought to the loudness of the built-in sounds
+(-18 LUFS) when it is loaded: one gain, then a limiter at -1 dBFS that takes
+at most 9 dB off, and at most 40 dB of gain. The same clips came out 1.4 dB
+apart. Clips under 400 ms, too short for the loudness meter, are measured as
+if silence followed. The file is never changed, so the setting can be turned
+off per sound.
+
+Sounds imported with an older version keep their level until "Even out
+volumes" is pressed, which also puts their volume sliders back to 0 dB,
+because until then the slider made up for the file. The sounds level starts
+at 0 dB for new installs; a saved level is kept.
+
+Noise suppression in the chat app can still remove sounds that are not
+speech. Voxwright cannot change that, so the Soundboard page explains where
+to turn it off.
+
+## D50. Mouse side buttons through raw input
+
+*2026-12-23.* The two side buttons can be hotkeys on Windows, saved as
+"Mouse4" and "Mouse5". They arrive as raw input, which is a copy of the
+event, and only while a hotkey uses one. A low-level mouse hook would have
+put Voxwright in the path of every mouse movement in a game. The left,
+right, and middle buttons are not offered. macOS is left out: the Carbon
+hotkeys used there know only keys. Checked with injected button events on
+Windows 11: one press and one release per click, and the window under the
+pointer still received them.
+
+## D51. No auto-tune sound in the pitch engine
+
+*2026-12-23.* After D48 the owner still heard "auto-tune", an electric
+edge, in every shifted voice. Three causes were found by comparing the
+output with natural male and female speech, band by band and moment by
+moment, and fixed in the engine:
+
+* **Breath that repeats.** Raising a voice uses periods twice. At 2 to
+  4 kHz, speech raised by 9 semitones was more periodic (0.55) than real
+  women's (0.45 and 0.50); it is now 0.41. In a test with pure breath in
+  that band, the correlation with one output period earlier fell from 0.54
+  to 0.14 at +9 semitones and from 0.38 to 0.02 at +5.
+* **The speaker's own pitch at word edges.** It was heard until the
+  tracker had decided, and again as a word faded. With a fixed shift of
+  5 semitones, 10 ms frames off the intended pitch fell from 5.4 to 1.5 %
+  upward and from 5.2 to 0.7 % downward (three speakers).
+* **A shift that follows the speaker.** Register mode learned the
+  speaker's pitch over 3 s and so undid part of the melody while someone
+  spoke. It now averages over up to 25 s. In 45 s of speech the wander of
+  Natural Feminine's shift fell by a third to a half (standard deviation
+  0.42, 2.28, and 0.64 to 0.28, 1.13, and 0.33 semitones). Melody more than
+  5.4 semitones over the target is halved, and the voice's melody control
+  went from 1.15 to 1.
+
+Each has a test that fails with the previous engine. Latency is unchanged,
+and the pitch engine costs 4 to 8 % more CPU, measured on the same cores.
+The first few seconds of a new speaker are still less accurate, because
+Register mode has to learn them.
+
+Pitch shifting keeps the speaker's own voice quality and articulation, so
+it can sound clean but not like another person. That needs neural
+conversion (D13, D35, D46).
+
+## D52. Natural Feminine corrects the microphone
+
+*2026-12-23.* Natural Feminine's equalizer was tuned on clean recordings.
+Through a headset microphone the voice came out thin and nasal: against
+recordings of two women it had 9 dB too little at 150 to 300 Hz, 6 to 9 dB
+too much at 600 to 1700 Hz, and 12 dB too little above 7.5 kHz. A fixed
+equalizer cannot fit every microphone, so the voice now learns the tone of
+what it hears and moves it toward natural female speech (Mic Match, see
+[architecture.md](architecture.md#microphone-tone)). It replaces the shelves
+and peaks of the old equalizer.
+
+Mean difference from the women's tone over nine bands, once the voice has
+learned the speaker:
+
+| Speaker | Before (dB) | After (dB) |
+|---|---|---|
+| Headset microphone | 6.5 | 3.2 |
+| Clean recording 1 | 1.3 | 1.0 |
+| Clean recording 2 | 2.4 | 1.3 |
+
+The voice takes 2.6 % of a performance core instead of 2.0 %. The band above
+7.5 kHz stays 9 dB low through the headset: the boost there ends at 8 dB,
+because what such a microphone delivers up there is mostly hiss. The first
+seconds of a new speaker are corrected only in part.
+
+More breath and other vocal tract settings were tried on the same
+recordings and changed the measurements little, so their defaults stay.
+The electric edge at 1 to 4 kHz is slightly lower through the headset
+(periodicity 0.80 and 0.56 before, 0.79 and 0.54 after) but still over the
+women's 0.65 and 0.46: that microphone's own signal is already that
+periodic. This is the main thing left to improve.
+
+The chain's level matching had the same weakness to shouts that Mic Match
+would have had: a shout 30 dB over normal speech made it ignore that speech
+for about 50 s. Both now share one speech detector.
+
+Neural conversion was tried live and dropped for now. It added about 0.3 s
+of delay and got words wrong. The female voice stays signal processing.

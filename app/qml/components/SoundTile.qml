@@ -4,7 +4,8 @@ import QtQuick.Layouts
 import Voxwright
 
 // One sound on a board: press to play (hold for "hold" sounds), the edit
-// button opens its settings.
+// button opens its settings, the handle beside it drags it elsewhere, and
+// a click on the hotkey records a new one.
 Rectangle {
     id: root
 
@@ -17,9 +18,17 @@ Rectangle {
     required property int loadState // 0 loading, 1 ready, 2 failed
     required property string mode
     required property bool loop
+    required property string boardName // only while searching
+    required property HotkeyController hotkeys
+    /// Assigns a hotkey; returns "" or why not.
+    property var assignHotkey: function(sequence) { return "" }
+    property bool movable: true
     signal pressed(int slot)
     signal released(int slot)
     signal editRequested(int slot)
+    /// Position of the pointer in `item` while the handle is dragged.
+    signal dragMoved(int slot, Item item, real x, real y)
+    signal dragEnded(int slot, bool dropped)
 
     readonly property color tint: accentColor
     readonly property bool ready: loadState === 1
@@ -86,6 +95,32 @@ Rectangle {
                     }
                 }
             }
+            MouseArea {
+                id: handle
+                objectName: "dragSound_" + root.slot
+                visible: root.movable
+                implicitWidth: 26
+                implicitHeight: 26
+                hoverEnabled: true
+                preventStealing: true // the grid must not scroll instead
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                ToolTip.visible: containsMouse && !pressed
+                ToolTip.delay: 400
+                ToolTip.text: qsTr("Drag to reorder, or onto another board")
+                onPositionChanged: mouse => {
+                    if (pressed)
+                        root.dragMoved(root.slot, handle, mouse.x, mouse.y)
+                }
+                onReleased: root.dragEnded(root.slot, true)
+                onCanceled: root.dragEnded(root.slot, false)
+                Icon {
+                    anchors.centerIn: parent
+                    name: "drag"
+                    width: 20
+                    height: 20
+                    color: handle.containsMouse ? Theme.textPrimary : Theme.textMuted
+                }
+            }
             AbstractButton {
                 id: editButton
                 objectName: "editSound_" + root.slot
@@ -110,15 +145,38 @@ Rectangle {
             font.weight: Font.DemiBold
             color: Theme.textPrimary
         }
-        Text {
+        RowLayout {
             Layout.fillWidth: true
-            text: root.loadState === 0 ? qsTr("Loading")
-                : root.loadState === 2 ? qsTr("Could not load")
-                : (root.hotkey.length > 0 ? root.hotkey : qsTr("No hotkey"))
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: root.loadState === 2 ? Theme.danger : Theme.textMuted
+            spacing: 6
+            Text {
+                visible: root.loadState !== 1
+                Layout.fillWidth: true
+                text: root.loadState === 0 ? qsTr("Loading") : qsTr("Could not load")
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: root.loadState === 2 ? Theme.danger : Theme.textMuted
+            }
+            HotkeyField {
+                objectName: "tileHotkey_" + root.slot
+                visible: root.loadState === 1
+                Layout.fillWidth: true
+                compact: true
+                hotkeys: root.hotkeys
+                sequence: root.hotkey
+                display: root.hotkey
+                assign: root.assignHotkey
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                visible: root.boardName.length > 0
+                Layout.maximumWidth: 70
+                text: root.boardName
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: Theme.textMuted
+            }
         }
     }
 }

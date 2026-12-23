@@ -44,7 +44,7 @@ through Catch2 without a UI or audio device.
 |---|---|---|
 | `core/` | `Result<T>`, typed `Error` with actionable messages, SPSC queue, SPSC ring buffer, object channel (hands heap objects to the audio thread and back) | none |
 | `dsp/` | Biquad/SVF filters, delay lines, LFOs, envelope followers, pitch tracker, PSOLA pitch shifter, spectral shifter, vocoder, FDN reverb, dynamics, distortion, modulation effects, ambience synthesis, loudness meter, feedback detector, RNNoise wrapper, streaming and one-shot resamplers | Signalsmith Stretch (MIT), RNNoise (BSD-3), libsamplerate (BSD-2) |
-| `plugins/` | Effect descriptors (parameter metadata), factory registry, node wrappers, preset and macro model, JSON preset parser, 55 voice presets | nlohmann/json (MIT) |
+| `plugins/` | Effect descriptors (parameter metadata), factory registry, node wrappers, preset and macro model, JSON preset parser, 56 voice presets | nlohmann/json (MIT) |
 | `engine/` | Processing graph, voice chain hot swap, transmit control (mute, push-to-talk, push-to-mute, censor), soundboard player, speech player, mixer buses, output limiters, per-output drift compensation, device loss and recovery, latency breakdown, metering, command and event queues | none |
 | `devices/` | `AudioBackend` interface, miniaudio backend with per-failure error mapping, fake backend (simulated time, injected failures and disconnects), audio file decoding, virtual cable detection | miniaudio (MIT-0) |
 | `app/` | QML UI, view models, global hotkeys, tray, autostart, settings store, text to speech, setup guide with the virtual microphone check | Qt 6.8 (LGPL-3) |
@@ -167,8 +167,17 @@ were built and measured against each other on the same material.
    normalized cross-correlation with the previous mark, so every grain
    starts at the same phase of the cycle. Two-period Hann grains are
    overlap-added at the target period. Formants move independently by
-   resampling each grain before it is added. Unvoiced frames use a fixed
-   5 ms grain spacing so noise passes through unchanged. Grains are
+   resampling each grain before it is added. Below 1.5 kHz each voiced grain
+   blends the two input periods around it. Above, it splits a period into
+   the mean of the last three (the voice) and the remainder (the breath);
+   the remainder is added in power and gets a random sign when a period is
+   used twice, so breath never repeats into a buzz. Marks reach back before
+   the tracker's decision and past its end while neighbouring periods stay
+   alike, so words are shifted from their first periods to their last
+   ([D51](decisions.md#d51-no-auto-tune-sound-in-the-pitch-engine)). Unvoiced sounds pass
+   through unchanged, or, when formants move, are rebuilt from 10 ms grains
+   at uneven random offsets, normalized by their summed power
+   ([D48](decisions.md#d48-voices-are-checked-on-natural-speech)). Grains are
    rendered lazily, just ahead of emission, so each one uses the pitch mark
    nearest its own time and the measured delay equals the reported latency
    (test `PSOLA latency matches the reported value`).
@@ -197,6 +206,22 @@ Rejected alternatives:
   formants with pitch and adds flanging. PSOLA with the formant ratio set
   equal to the pitch ratio produces the same "chipmunk" sound when a voice
   wants it, so no separate engine is needed.
+
+## Microphone tone
+
+`dsp::ToneMatch` (block `tonematch`, "Mic Match" in the designer) removes
+what a microphone does to a voice. It averages the level of speech in eight
+bands, in dB, over about 20 s of talking, and equalizes the average toward
+that of natural female or male speech. Averaged in dB, a microphone shifts
+the result by its own response whatever is said. Boosts end at 8 to 15 dB
+depending on the band, cuts at 12 dB, and gains move at most 12 dB per
+second. Loudness is measured before and after with the BS.1770 weighting and
+kept. There is no added latency.
+
+`dsp::SpeechActivity` decides what counts as speech for this block and for
+the chain's level matching: at least 10 dB over the room noise and within
+24 dB of the recent peak, which fades by 3 dB per second of sound, so that a
+shout does not turn the normal speech after it into a pause.
 
 ## Noise suppression
 

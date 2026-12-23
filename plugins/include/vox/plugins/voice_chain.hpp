@@ -5,6 +5,7 @@
 #include "vox/plugins/voice_preset.hpp"
 
 #include <vox/core/result.hpp>
+#include <vox/dsp/dynamics.hpp>
 #include <vox/dsp/equalizer.hpp>
 #include <vox/dsp/smoothed_value.hpp>
 
@@ -26,6 +27,11 @@ struct VoiceSettings {
 
 /// A running instance of a voice: its effect blocks in order, followed by a
 /// finishing tone stage (bass and treble shelves) and the output gain.
+///
+/// The blocks always work at the same speech level: the chain measures how
+/// loud the speaker is, brings that to the level the voices were tuned at,
+/// and takes the same gain off again at the end. Distortion and compression
+/// therefore sound the same through a quiet and a loud microphone.
 ///
 /// build() runs on the control thread and allocates. Everything else is
 /// real-time safe and is called from the audio thread only.
@@ -64,6 +70,8 @@ private:
     std::vector<float> dry_;
     std::size_t maxBlock_ = 1024;
     float fadeStep_ = 0.0F;
+    dsp::SpeechLevel speechLevel_;
+    float drive_ = 1.0F; ///< Current gain into the blocks; its inverse follows them.
     dsp::Equalizer tone_;
     dsp::SmoothedValue outputGain_;
 };

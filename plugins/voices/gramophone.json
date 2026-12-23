@@ -9,7 +9,7 @@
   "tags": [
     "vintage"
   ],
-  "outputGainDb": 6.3,
+  "outputGainDb": 6.1,
   "blocks": [
     {
       "effect": "eq",

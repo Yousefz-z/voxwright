@@ -192,9 +192,9 @@ TEST_CASE("Push-to-talk mutes the voice but not the soundboard", "[engine][graph
     REQUIRE(g.send(trigger));
     const auto tone = vox::testing::sine(440.0, 0.3, kFs, 0.3F);
     const auto out = runGraph(g, tone);
-    // Only the sound (0.5 at -6 dB) is left: a constant, not the tone.
+    // Only the sound (0.5 at the default 0 dB) is left: a constant, not the tone.
     const auto tail = std::span<const float>(out.mic).subspan(4800, 4800);
-    CHECK(std::abs(vox::testing::peakAbs(tail) - 0.2506F) < 0.002F);
+    CHECK(std::abs(vox::testing::peakAbs(tail) - 0.5F) < 0.002F);
     CHECK(maxStep(tail) < 1e-4F);
     CHECK_FALSE(g.meters().transmitting);
 }
@@ -207,8 +207,8 @@ TEST_CASE("Soundboard clips reach both outputs and report when finished", "[engi
     REQUIRE(g.send(trigger));
     const auto out = runGraph(g, vox::testing::silence(0.2));
     const std::size_t at = 2400 + limiterLatency(g);
-    CHECK(std::abs(out.mic[at] - 0.4F * 0.501187F) < 1e-3F);
-    CHECK(std::abs(out.monitor[at] - 0.4F * 0.501187F) < 1e-3F);
+    CHECK(std::abs(out.mic[at] - 0.4F) < 1e-3F);
+    CHECK(std::abs(out.monitor[at] - 0.4F) < 1e-3F);
     const auto events = drain(g);
     REQUIRE(events.size() == 1);
     CHECK(events[0].kind == EngineEventKind::SoundFinished);
@@ -218,8 +218,8 @@ TEST_CASE("Soundboard clips reach both outputs and report when finished", "[engi
 TEST_CASE("Sounds can be kept out of the headphones", "[engine][graph]") {
     ProcessingGraph g(EngineConfig{});
     Command mix = command(Command::Type::Mix);
-    mix.y = -6.0F; // the default sound level, as in the test above
-    mix.a = 0;     // not in the monitor
+    mix.y = -6.0F;
+    mix.a = 0; // not in the monitor
     REQUIRE(g.send(mix));
     installClip(g, 3, std::vector<float>(9600, 0.4F));
     Command trigger = command(Command::Type::TriggerSound, 3);

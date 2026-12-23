@@ -10,20 +10,44 @@
     "female",
     "high"
   ],
-  "outputGainDb": 2.9,
+  "outputGainDb": 1.9,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": 9,
-        "formant": 4
+        "mode": "Register",
+        "targetHz": 250,
+        "formant": 3.8,
+        "melody": 1.2
+      }
+    },
+    {
+      "effect": "whisper",
+      "params": {
+        "mix": 0.08
       }
     },
     {
       "effect": "eq",
       "params": {
-        "highShelfDb": 3.0,
-        "lowShelfDb": -2.0
+        "lowCut": true,
+        "lowCutHz": 170,
+        "lowShelfDb": 1.5,
+        "lowShelfHz": 330,
+        "mid2Db": 1.5,
+        "mid2Hz": 1200,
+        "mid3Db": -2.5,
+        "mid3Hz": 3600,
+        "midQ": 0.8,
+        "highShelfDb": -1.0,
+        "highShelfHz": 6500
+      }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 8,
+        "frequency": 5500
       }
     }
   ],
@@ -35,9 +59,9 @@
       "targets": [
         {
           "block": 0,
-          "param": "semitones",
-          "from": 5,
-          "to": 13,
+          "param": "targetHz",
+          "from": 210,
+          "to": 290,
           "curve": "linear"
         }
       ]
@@ -50,14 +74,14 @@
         {
           "block": 0,
           "param": "formant",
-          "from": 1,
-          "to": 7,
+          "from": 1.8,
+          "to": 5.8,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "pitchShiftSemitones": 9
+    "registerHz": 250
   }
 }

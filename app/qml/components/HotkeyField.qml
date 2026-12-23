@@ -3,7 +3,8 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Voxwright
 
-// Shows a hotkey and records a new one: click, then press the keys.
+// Shows a hotkey and records a new one: click, then press the keys or, with
+// the pointer still on the field, a mouse side button.
 // Escape cancels, Backspace clears.
 ColumnLayout {
     id: root
@@ -13,6 +14,9 @@ ColumnLayout {
     property string display: hotkeys.displayText(sequence)
     property string error
     property bool recording: false
+    /// A one-line version for tiles. `sequence` and `display` stay bound to
+    /// the model, and a problem shows in place of the hotkey.
+    property bool compact: false
     /// Return "" to accept the new sequence, or a message to show.
     property var assign: function(sequence) { return "" }
 
@@ -22,18 +26,23 @@ ColumnLayout {
         const problem = root.assign(newSequence)
         root.error = problem
         root.recording = false
-        if (problem.length === 0)
+        if (problem.length === 0 && !root.compact)
             root.sequence = newSequence
     }
 
     Rectangle {
         id: box
         objectName: "hotkeyBox"
-        Layout.preferredWidth: 180
-        implicitHeight: 34
+        // Compact: as wide as its text, narrower if the tile has less room.
+        Layout.fillWidth: root.compact
+        Layout.preferredWidth: root.compact ? label.implicitWidth + 12 : 180
+        Layout.maximumWidth: Layout.preferredWidth
+        Layout.leftMargin: root.compact ? -6 : 0
+        implicitHeight: root.compact ? 22 : 34
         radius: Theme.radiusSmall
-        color: root.recording ? Theme.accentSoft : Theme.surfaceRaised
-        border.width: 1
+        color: root.recording ? Theme.accentSoft
+            : (!root.compact ? Theme.surfaceRaised : (pointer.containsMouse ? Theme.surfaceRaised : "transparent"))
+        border.width: root.compact && !root.recording ? 0 : 1
         border.color: root.recording ? Theme.accent : (root.error.length > 0 ? Theme.danger : Theme.border)
         focus: root.recording
         Accessible.role: Accessible.Button
@@ -42,19 +51,33 @@ ColumnLayout {
         Text {
             id: label
             anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+            anchors.leftMargin: root.compact ? 6 : 10
+            anchors.rightMargin: root.compact ? 6 : 10
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             text: root.recording ? qsTr("Press keys...")
-                : (root.sequence.length > 0 ? root.display : qsTr("Not set"))
+                : (root.compact && root.error.length > 0) ? root.error
+                : root.sequence.length > 0 ? root.display
+                : (root.compact ? qsTr("Set hotkey") : qsTr("Not set"))
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontBody
-            color: root.recording ? Theme.accent : (root.sequence.length > 0 ? Theme.textPrimary : Theme.textMuted)
+            font.pixelSize: root.compact ? Theme.fontSmall : Theme.fontBody
+            color: root.recording ? Theme.accent : (root.compact && root.error.length > 0) ? Theme.danger : (root.sequence.length > 0 ? Theme.textPrimary : Theme.textMuted)
         }
+        ToolTip.visible: root.compact && root.error.length > 0 && pointer.containsMouse
+        ToolTip.text: root.error
         MouseArea {
+            id: pointer
             anchors.fill: parent
-            onClicked: {
+            hoverEnabled: true
+            acceptedButtons: root.recording ? Qt.LeftButton | Qt.BackButton | Qt.ForwardButton : Qt.LeftButton
+            onPressed: mouse => {
+                const text = root.recording ? root.hotkeys.sequenceFromMouse(mouse.button, mouse.modifiers) : ""
+                if (text.length > 0)
+                    root.finish(text)
+            }
+            onClicked: mouse => {
+                if (mouse.button !== Qt.LeftButton)
+                    return
                 root.error = ""
                 root.recording = true
                 box.forceActiveFocus()
@@ -79,7 +102,7 @@ ColumnLayout {
         onActiveFocusChanged: if (!activeFocus) root.recording = false
     }
     Text {
-        visible: root.error.length > 0
+        visible: root.error.length > 0 && !root.compact
         Layout.preferredWidth: 260
         text: root.error
         wrapMode: Text.WordWrap

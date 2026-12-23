@@ -3,26 +3,45 @@
   "id": "bright-alto",
   "name": "Bright Alto",
   "category": "Natural",
-  "description": "Higher pitch and a lighter vocal tract.",
+  "description": "A low, clear female voice: learns your pitch and moves it up, with a slightly lighter vocal tract.",
   "icon": "natural",
   "color": "#4FB3BF",
   "tags": [
     "female",
     "higher"
   ],
-  "outputGainDb": 1.2,
+  "outputGainDb": 1.8,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
-        "semitones": 5,
-        "formant": 3
+        "mode": "Register",
+        "targetHz": 180,
+        "formant": 2.0,
+        "melody": 1.1
       }
     },
     {
       "effect": "eq",
       "params": {
-        "highShelfDb": 2.0
+        "lowCut": true,
+        "lowCutHz": 150,
+        "lowShelfDb": 1.0,
+        "lowShelfHz": 290,
+        "mid2Db": 1.5,
+        "mid2Hz": 1200,
+        "mid3Db": -1.5,
+        "mid3Hz": 3600,
+        "midQ": 0.8,
+        "highShelfDb": -1.0,
+        "highShelfHz": 6500
+      }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 6,
+        "frequency": 5500
       }
     }
   ],
@@ -34,9 +53,9 @@
       "targets": [
         {
           "block": 0,
-          "param": "semitones",
-          "from": 1,
-          "to": 9,
+          "param": "targetHz",
+          "from": 150,
+          "to": 210,
           "curve": "linear"
         }
       ]
@@ -50,13 +69,13 @@
           "block": 0,
           "param": "formant",
           "from": 0,
-          "to": 6,
+          "to": 4,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "pitchShiftSemitones": 5
+    "registerHz": 180
   }
 }

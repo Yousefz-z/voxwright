@@ -15,6 +15,7 @@
 #include <vox/dsp/resonator.hpp>
 #include <vox/dsp/ring_modulator.hpp>
 #include <vox/dsp/smoothed_value.hpp>
+#include <vox/dsp/tone_match.hpp>
 #include <vox/dsp/vocoder.hpp>
 #include <vox/dsp/whisper.hpp>
 
@@ -185,7 +186,10 @@ void registerPitch(EffectRegistry& r) {
                 0.0F),
          choice("scale", "Scale", {"Chromatic", "Major", "Minor", "Pentatonic", "Blues"}, 1.0F),
          number("retune", "Retune speed", "ms", 0.0F, 400.0F, 0.0F),
-         number("targetHz", "Target pitch", "Hz", 80.0F, 400.0F, 210.0F, kLog)}};
+         number("targetHz", "Target pitch", "Hz", 80.0F, 400.0F, 210.0F, kLog),
+         number("melody", "Melody", "", 0.0F, 2.0F, 1.0F),
+         number("growl", "Growl", "", 0.0F, 1.0F, 0.0F),
+         number("roughness", "Roughness", "", 0.0F, 1.0F, 0.0F)}};
     addEffect<dsp::PsolaShifter>(
         r, std::move(d),
         {[](dsp::PsolaShifter& e, const PrepareContext& c) {
@@ -213,6 +217,15 @@ void registerPitch(EffectRegistry& r) {
              case 7:
                  e.setRegisterTarget(v[7]);
                  break;
+             case 8:
+                 e.setMelody(v[8]);
+                 break;
+             case 9:
+                 e.setGrowl(v[9]);
+                 break;
+             case 10:
+                 e.setRoughness(v[10]);
+                 break;
              default:
                  e.setScale(static_cast<int>(index(v[4])),
                             kScales[std::min<std::size_t>(index(v[5]), 4)], v[6]);
@@ -232,7 +245,7 @@ void registerHarmonizer(EffectRegistry& r) {
         "Harmonizer",
         "Pitch",
         "Up to three pitch-shifted copies of the voice over the dry voice: harmonies, "
-        "octave doubling, choirs.",
+        "octave doubling, choirs, and layered creatures.",
         {number("dry", "Dry level", "dB", -60.0F, 6.0F, 0.0F),
          number("interval1", "Voice 1 interval", "st", -24.0F, 24.0F, 7.0F),
          number("level1", "Voice 1 level", "dB", -60.0F, 6.0F, -3.0F),
@@ -241,7 +254,11 @@ void registerHarmonizer(EffectRegistry& r) {
          number("interval3", "Voice 3 interval", "st", -24.0F, 24.0F, -12.0F),
          number("level3", "Voice 3 level", "dB", -60.0F, 6.0F, -60.0F),
          number("formant", "Formant", "st", -12.0F, 12.0F, 0.0F),
-         number("detune", "Detune", "cents", 0.0F, 50.0F, 0.0F)}};
+         number("detune", "Detune", "cents", 0.0F, 50.0F, 0.0F),
+         number("formant2", "Voice 2 formant offset", "st", -12.0F, 12.0F, 0.0F),
+         number("formant3", "Voice 3 formant offset", "st", -12.0F, 12.0F, 0.0F),
+         number("growl", "Growl", "", 0.0F, 1.0F, 0.0F),
+         number("roughness", "Roughness", "", 0.0F, 1.0F, 0.0F)}};
     addEffect<dsp::Harmonizer>(
         r, std::move(d),
         {[](dsp::Harmonizer& e, const PrepareContext& c) {
@@ -252,11 +269,17 @@ void registerHarmonizer(EffectRegistry& r) {
                  e.setDryGainDb(v[0] <= -59.5F ? -120.0F : v[0]);
                  return;
              }
+             if (i >= 11) {
+                 e.setTexture(v[11], v[12]);
+                 return;
+             }
              constexpr std::array<float, 3> kSpread{1.0F, -1.0F, 0.5F};
+             const std::array<float, 3> formants{v[7], v[7] + v[9], v[7] + v[10]};
              for (std::size_t voice = 0; voice < 3; ++voice) {
                  const float level = v[2 + 2 * voice];
                  const float interval = v[1 + 2 * voice] + kSpread[voice] * v[8] / 100.0F;
-                 e.setVoice(static_cast<int>(voice), level > -59.5F, interval, level, v[7]);
+                 e.setVoice(static_cast<int>(voice), level > -59.5F, interval, level,
+                            formants[voice]);
              }
          },
          [](const dsp::Harmonizer& e) {
@@ -385,7 +408,8 @@ void registerDistortion(EffectRegistry& r) {
          number("bits", "Bits", "", 1.0F, 16.0F, 8.0F),
          number("downsample", "Downsample", "x", 1.0F, 32.0F, 1.0F, kLog),
          number("mix", "Mix", "", 0.0F, 1.0F, 1.0F),
-         number("output", "Output", "dB", -24.0F, 12.0F, -6.0F)}};
+         number("output", "Output", "dB", -24.0F, 12.0F, -6.0F),
+         number("focus", "Clean below", "Hz", 20.0F, 2000.0F, 20.0F, kLog)}};
     addEffect<dsp::Distortion>(
         r, std::move(d),
         {[](dsp::Distortion& e, const PrepareContext& c) { e.prepare(c.sampleRate); },
@@ -413,8 +437,11 @@ void registerDistortion(EffectRegistry& r) {
              case 5:
                  e.setMix(v[5]);
                  break;
-             default:
+             case 6:
                  e.setOutputDb(v[6]);
+                 break;
+             default:
+                 e.setFocusHz(v[7]);
                  break;
              }
          }});
@@ -782,9 +809,9 @@ void registerSpace(EffectRegistry& r) {
          }});
 }
 
-// ---------------------------------------------------------------- dynamics and texture
+// ---------------------------------------------------------------- dynamics
 
-void registerDynamicsAndTexture(EffectRegistry& r) {
+void registerDynamics(EffectRegistry& r) {
     EffectDescriptor compressor{"compressor",
                                 "Compressor",
                                 "Dynamics",
@@ -819,6 +846,47 @@ void registerDynamicsAndTexture(EffectRegistry& r) {
              }
          }});
 
+    EffectDescriptor deesser{
+        "deesser",
+        "De-esser",
+        "Dynamics",
+        "Softens sharp s and sh sounds.",
+        {number("amount", "Amount", "dB", 0.0F, 24.0F, 8.0F),
+         number("frequency", "Frequency", "Hz", 2000.0F, 12000.0F, 5000.0F, kLog)}};
+    addEffect<dsp::DeEsser>(
+        r, std::move(deesser),
+        {[](dsp::DeEsser& e, const PrepareContext& c) { e.prepare(c.sampleRate); },
+         [](dsp::DeEsser& e, std::size_t i, Values v) {
+             if (i == 0) {
+                 e.setAmountDb(v[0]);
+             } else {
+                 e.setFrequency(v[1]);
+             }
+         }});
+
+    EffectDescriptor toneMatch{
+        "tonematch",
+        "Mic Match",
+        "Tone",
+        "Learns how your microphone sounds and evens it out toward natural speech.",
+        {choice("target", "Voice", {"Feminine", "Masculine"}, 0.0F),
+         number("amount", "Amount", "", 0.0F, 1.0F, 1.0F)}};
+    addEffect<dsp::ToneMatch>(
+        r, std::move(toneMatch),
+        {[](dsp::ToneMatch& e, const PrepareContext& c) { e.prepare(c.sampleRate); },
+         [](dsp::ToneMatch& e, std::size_t i, Values v) {
+             if (i == 0) {
+                 e.setTarget(v[0] < 0.5F ? dsp::ToneMatch::Target::Feminine
+                                         : dsp::ToneMatch::Target::Masculine);
+             } else {
+                 e.setAmount(v[1]);
+             }
+         }});
+}
+
+// ---------------------------------------------------------------- texture
+
+void registerTexture(EffectRegistry& r) {
     EffectDescriptor whisper{"whisper",
                              "Whisper",
                              "Synthesis",
@@ -918,7 +986,8 @@ void registerBuiltinEffects(EffectRegistry& registry) {
     registerEqAndFilter(registry);
     registerModulation(registry);
     registerSpace(registry);
-    registerDynamicsAndTexture(registry);
+    registerDynamics(registry);
+    registerTexture(registry);
 }
 
 } // namespace vox::plugins

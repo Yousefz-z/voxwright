@@ -135,7 +135,9 @@ void ChannelVocoder::process(std::span<float> block) noexcept {
 void Harmonizer::prepare(double sampleRate, std::size_t maxBlockSize) {
     maxBlock_ = maxBlockSize;
     analyzer_.prepare({sampleRate, 75.0F, 800.0F, maxBlockSize});
+    std::uint32_t seed = 1;
     for (auto& v : voices_) {
+        v.voice.setNoiseSeed(0x9E3779B9U * seed++);
         v.voice.prepare(analyzer_);
         v.gainDb.prepare(sampleRate, 30.0F);
         v.gainDb.setImmediate(-3.0F);
@@ -180,7 +182,7 @@ void Harmonizer::process(std::span<float> block) noexcept {
         const std::int64_t start =
             analyzer_.written() - static_cast<std::int64_t>(chunk.size()) - latency;
         const auto horizon = static_cast<double>(start + static_cast<std::int64_t>(chunk.size())) +
-                             analyzer_.maxPeriod();
+                             voices_[0].voice.lookahead();
         // Dry path through a delay equal to the PSOLA latency.
         auto out = std::span<float>(scratch_).first(chunk.size());
         for (std::size_t i = 0; i < chunk.size(); ++i) {

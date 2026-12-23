@@ -195,9 +195,9 @@ TEST_CASE("Without a microphone the virtual mic output drives processing", "[eng
     REQUIRE(rig.engine.triggerSound(4, {}, true));
     const auto out = rig.pump(std::vector<float>(48000, 0.0F));
     const auto mid = std::span<const float>(out.mic).subspan(9600, 4800);
-    CHECK(std::abs(vox::testing::peakAbs(mid) - 0.2506F) < 0.002F);
+    CHECK(std::abs(vox::testing::peakAbs(mid) - 0.5F) < 0.002F);
     const auto monitorMid = std::span<const float>(out.monitor).subspan(9600, 4800);
-    CHECK(std::abs(vox::testing::peakAbs(monitorMid) - 0.2506F) < 0.002F);
+    CHECK(std::abs(vox::testing::peakAbs(monitorMid) - 0.5F) < 0.002F);
     const auto events = rig.engine.poll();
     CHECK(std::any_of(events.begin(), events.end(), [](const EngineEvent& e) {
         return e.kind == EngineEventKind::SoundFinished && e.value == 4;

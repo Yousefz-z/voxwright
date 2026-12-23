@@ -2,14 +2,18 @@
 // on a dedicated thread. Unlike RegisterHotKey it reports releases (needed
 // for push-to-talk), and the hook passes every key on, so the focused app
 // (a game, a chat app) still receives it.
+//
+// Mouse side buttons arrive as raw input on a message-only window of the same
+// thread. A low-level mouse hook would sit in the way of every mouse movement;
+// raw input is a copy and delays nothing. It is on only while a hotkey uses a
+// side button.
 
 #include "global_hotkeys.hpp"
 #include "hotkey_keys.hpp"
 
 #include <windows.h>
 
-#include <QKeySequence>
-
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -17,6 +21,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -38,8 +43,8 @@ public:
         for (const HotkeyBinding& b : bindings) {
             const auto vk = windowsVirtualKey(b.combination);
             if (!vk) {
-                refused += (refused.empty() ? "" : ", ") +
-                           QKeySequence(b.combination).toString().toStdString();
+                refused +=
+                    (refused.empty() ? "" : ", ") + hotkeyDisplayText(b.combination).toStdString();
                 continue;
             }
             const Qt::KeyboardModifiers m = b.combination.keyboardModifiers();
@@ -48,6 +53,9 @@ public:
                                m.testFlag(Qt::MetaModifier)});
         }
         const bool any = !natives.empty();
+        const bool mouse = std::ranges::any_of(natives, [](const KeyMatcher::Binding& b) {
+            return b.key == VK_XBUTTON1 || b.key == VK_XBUTTON2;
+        });
         std::vector<int> released;
         {
             const std::scoped_lock lock(mutex_);
@@ -62,6 +70,15 @@ public:
             if (auto started = ensureStarted(); !started) {
                 return started;
             }
+        }
+        if (window_ != nullptr && mouse != mouseOn_) {
+            // Answered on the hook's thread, which owns the window.
+            if (SendMessageW(window_, kListenToMouse, mouse ? 1 : 0, 0) == 0 && mouse) {
+                return makeError(ErrorCode::HotkeyRegistrationFailed,
+                                 "Windows did not let Voxwright listen for the mouse side "
+                                 "buttons. Restart Voxwright, or choose a key instead.");
+            }
+            mouseOn_ = mouse;
         }
         if (!refused.empty()) {
             return makeError(ErrorCode::HotkeyRegistrationFailed,
@@ -109,9 +126,18 @@ private:
             ready.set_value(error != 0 ? error : DWORD{1});
             return;
         }
+        window_ = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                  GetModuleHandleW(nullptr), nullptr);
+        if (window_ != nullptr) {
+            SetWindowLongPtrW(window_, GWLP_WNDPROC,
+                              reinterpret_cast<LONG_PTR>(&WindowsHotkeys::windowProc));
+        }
         ready.set_value(0);
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
             DispatchMessageW(&msg);
+        }
+        if (window_ != nullptr) {
+            DestroyWindow(window_);
         }
         UnhookWindowsHookEx(hook);
         active_.store(nullptr);
@@ -122,6 +148,41 @@ private:
             PostThreadMessageW(threadId_.load(), WM_QUIT, 0, 0);
             thread_.join();
         }
+    }
+
+    static bool listenToMouse(HWND window, bool on) {
+        RAWINPUTDEVICE device{};
+        device.usUsagePage = 0x01; // generic desktop
+        device.usUsage = 0x02;     // mouse
+        device.dwFlags = on ? RIDEV_INPUTSINK : RIDEV_REMOVE;
+        device.hwndTarget = on ? window : nullptr;
+        return RegisterRawInputDevices(&device, 1, sizeof(device)) != FALSE;
+    }
+
+    static LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+        if (message == kListenToMouse) {
+            return listenToMouse(window, wParam != 0) ? 1 : 0;
+        }
+        if (message == WM_INPUT) {
+            RAWINPUT input{};
+            UINT size = sizeof(input);
+            WindowsHotkeys* self = active_.load();
+            if (self != nullptr &&
+                GetRawInputData(reinterpret_cast<HRAWINPUT>(lParam), RID_INPUT, &input, &size,
+                                sizeof(RAWINPUTHEADER)) != static_cast<UINT>(-1) &&
+                input.header.dwType == RIM_TYPEMOUSE) {
+                const USHORT buttons = input.data.mouse.usButtonFlags;
+                for (const auto& [vk, down, up] :
+                     {std::tuple{VK_XBUTTON1, RI_MOUSE_BUTTON_4_DOWN, RI_MOUSE_BUTTON_4_UP},
+                      std::tuple{VK_XBUTTON2, RI_MOUSE_BUTTON_5_DOWN, RI_MOUSE_BUTTON_5_UP}}) {
+                    if ((buttons & (down | up)) != 0) {
+                        self->onKey(static_cast<std::uint32_t>(vk), (buttons & down) != 0,
+                                    (buttons & up) != 0);
+                    }
+                }
+            }
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
     }
 
     static LRESULT CALLBACK hookProc(int code, WPARAM wParam, LPARAM lParam) {
@@ -152,7 +213,10 @@ private:
         }
     }
 
+    static constexpr UINT kListenToMouse = WM_APP + 1; ///< wParam: 1 on, 0 off.
     static inline std::atomic<WindowsHotkeys*> active_{nullptr};
+    HWND window_ = nullptr; ///< Set by the thread before ensureStarted() returns.
+    bool mouseOn_ = false;
     std::mutex mutex_;
     KeyMatcher matcher_;
     std::thread thread_;

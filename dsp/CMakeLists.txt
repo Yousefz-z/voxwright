@@ -18,6 +18,7 @@ add_library(vox_dsp STATIC
     src/oversampler.cpp
     src/pitch_tracker.cpp
     src/psola.cpp
+    src/tone_match.cpp
     src/resampler.cpp
     src/resonator.cpp
     src/ring_modulator.cpp
@@ -37,7 +38,8 @@ if(VOX_BUILD_TESTS)
         tests/pitch_shifter_tests.cpp
         tests/pitch_tracker_tests.cpp
         tests/realtime_tests.cpp
-        tests/resampler_tests.cpp)
+        tests/resampler_tests.cpp
+        tests/tone_match_tests.cpp)
     target_link_libraries(vox_dsp_tests PRIVATE vox::dsp vox::testing Catch2::Catch2WithMain)
     vox_target_defaults(vox_dsp_tests)
     catch_discover_tests(vox_dsp_tests PROPERTIES LABELS dsp)

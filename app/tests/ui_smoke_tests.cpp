@@ -291,6 +291,122 @@ TEST_CASE("The UI loads, switches voices and pages, and renders", "[app][ui]") {
     CHECK(collector.warnings().isEmpty());
 }
 
+TEST_CASE("Sounds are dragged, searched, and given hotkeys on the soundboard",
+          "[app][ui][soundboard]") {
+    const WarningCollector collector;
+    TestApp t;
+    auto* board = t.context().soundboard();
+    QQmlApplicationEngine qml;
+    qml.setInitialProperties({{QStringLiteral("app"), QVariant::fromValue(&t.context())}});
+    qml.loadFromModule(QStringLiteral("Voxwright"), QStringLiteral("Main"));
+    REQUIRE(qml.rootObjects().size() == 1);
+    auto* window = qobject_cast<QQuickWindow*>(qml.rootObjects().front());
+    REQUIRE(window != nullptr);
+    window->resize(960, 720);
+    window->show();
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+    REQUIRE(t.waitForSounds());
+    click(window, findItem(window, QStringLiteral("navSoundboard")));
+    const auto slotAt = [board](int i) {
+        return board->sounds()->index(i, 0).data(SoundListModel::SlotRole).toUInt();
+    };
+    const auto item = [window](const char* prefix, quint32 n) {
+        QQuickItem* found = findItem(window, QString::fromLatin1(prefix) + QString::number(n));
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    const auto at = [](QQuickItem* i, double x, double y) {
+        return i->mapToScene(QPointF(i->width() * x, i->height() * y)).toPoint();
+    };
+    const auto drag = [&](quint32 slot, QPoint to, bool release = true) {
+        const QPoint from = at(item("dragSound_", slot), 0.5, 0.5);
+        QTest::mousePress(window, Qt::LeftButton, {}, from);
+        QTest::mouseMove(window, (from + to) / 2);
+        QTest::mouseMove(window, to);
+        QTest::qWait(30);
+        if (release) {
+            QTest::mouseRelease(window, Qt::LeftButton, {}, to);
+            QTest::qWait(60);
+        }
+    };
+
+    // Drag the first tile behind the third; dragging never plays a sound.
+    const quint32 first = slotAt(0);
+    const quint32 second = slotAt(1);
+    const QPoint behindThird = at(item("soundTile_", slotAt(2)), 0.8, 0.5);
+    drag(first, behindThird, false);
+    CHECK(findItem(window, QStringLiteral("dropMarker"))->isVisible());
+    static_cast<void>(grab(window, QStringLiteral("soundboard-drag")));
+    QTest::mouseRelease(window, Qt::LeftButton, {}, behindThird);
+    QTest::qWait(60);
+    CHECK(slotAt(0) == second);
+    CHECK(slotAt(2) == first);
+    CHECK(board->playingCount() == 0);
+
+    // Drop it on another board; dropping it on nothing changes nothing.
+    const int before = board->sounds()->count();
+    drag(first, QPoint(3, 3));
+    CHECK(board->sounds()->count() == before);
+    drag(first, at(item("boardChip_", 1), 0.5, 0.5));
+    CHECK(board->sounds()->count() == before - 1);
+    CHECK(board->soundDetails(first).value(QStringLiteral("board")).toInt() == 1);
+
+    // Record a hotkey on the tile, first a key, then a mouse side button.
+    auto* box = findItem(item("tileHotkey_", second), QStringLiteral("hotkeyBox"));
+    REQUIRE(box != nullptr);
+    click(window, box);
+    QTest::keyClick(window, Qt::Key_F7, Qt::ControlModifier);
+    CHECK(board->soundDetails(second).value(QStringLiteral("hotkey")).toString() ==
+          QStringLiteral("Ctrl+F7"));
+#if !defined(Q_OS_MACOS)
+    click(window, box);
+    QTest::mouseClick(window, Qt::BackButton, {}, at(box, 0.5, 0.5));
+    CHECK(board->soundDetails(second).value(QStringLiteral("hotkey")).toString() ==
+          QStringLiteral("Mouse4"));
+    // A key that is taken is refused on the tile, and the old one stays.
+    const quint32 other = slotAt(1);
+    auto* otherBox = findItem(item("tileHotkey_", other), QStringLiteral("hotkeyBox"));
+    click(window, otherBox);
+    QTest::mouseClick(window, Qt::BackButton, {}, at(otherBox, 0.5, 0.5));
+    CHECK(board->soundDetails(other).value(QStringLiteral("hotkey")).toString().isEmpty());
+    CHECK(item("tileHotkey_", other)
+              ->property("error")
+              .toString()
+              .contains(QStringLiteral("already used")));
+#endif
+    CHECK(board->playingCount() == 0);
+    static_cast<void>(grab(window, QStringLiteral("soundboard-hotkeys")));
+
+    // Typing in the search field shows sounds of all boards.
+    auto* search = findItem(window, QStringLiteral("soundSearch"));
+    REQUIRE(search != nullptr);
+    click(window, search);
+    for (const char c : std::string_view("crick")) {
+        QTest::keyClick(window, c);
+    }
+    CHECK(board->sounds()->count() == 1);
+    static_cast<void>(grab(window, QStringLiteral("soundboard-search")));
+    click(window, item("boardChip_", 0));
+    CHECK(search->property("text").toString().isEmpty());
+    CHECK(board->sounds()->count() == before - 1);
+
+    // The settings of a sound and the help fit in the smallest window.
+    click(window, item("editSound_", second));
+    QTest::qWait(200);
+    static_cast<void>(grab(window, QStringLiteral("soundboard-editor")));
+    auto* choice = findItem(window, QStringLiteral("soundBoard"));
+    REQUIRE(choice != nullptr);
+    CHECK(choice->property("currentIndex").toInt() == 0);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTest::qWait(200);
+    click(window, findItem(window, QStringLiteral("soundHelp")));
+    QTest::qWait(200);
+    static_cast<void>(grab(window, QStringLiteral("soundboard-help")));
+
+    INFO(collector.warnings().join(QLatin1Char('\n')).toStdString());
+    CHECK(collector.warnings().isEmpty());
+}
+
 TEST_CASE("Notifications appear as banners and their actions run", "[app][ui]") {
     const WarningCollector collector;
     TestApp t({.cable = false});
@@ -472,14 +588,14 @@ TEST_CASE("The voice designer builds, saves, lists, and deletes a voice", "[app]
 
     // Add a tremolo from the palette, move it up, give it a quick slider.
     click(window, findItem(window, QStringLiteral("addEffect_tremolo")));
-    REQUIRE(designer->blocks().size() == 3);
-    auto* last = findItem(window, QStringLiteral("block2"));
+    REQUIRE(designer->blocks().size() == 4);
+    auto* last = findItem(window, QStringLiteral("block3"));
     REQUIRE(last != nullptr);
     click(window, findItem(last, QStringLiteral("moveUp")));
-    REQUIRE(designer->draft().blocks[1].effect == "tremolo");
+    REQUIRE(designer->draft().blocks[2].effect == "tremolo");
     // Cards are rebuilt when the chain changes, so look them up each time.
     const auto inTremolo = [&](const char* name) {
-        QQuickItem* card = findItem(window, QStringLiteral("block1"));
+        QQuickItem* card = findItem(window, QStringLiteral("block2"));
         REQUIRE(card != nullptr);
         QQuickItem* item = findItem(card, QString::fromLatin1(name));
         REQUIRE(item != nullptr);
@@ -488,9 +604,9 @@ TEST_CASE("The voice designer builds, saves, lists, and deletes a voice", "[app]
     click(window, inTremolo("expose_rate"));
     CHECK(designer->macros().size() == 3);
     click(window, inTremolo("bypass"));
-    CHECK(designer->draft().blocks[1].bypassed);
+    CHECK(designer->draft().blocks[2].bypassed);
     click(window, inTremolo("bypass"));
-    CHECK_FALSE(designer->draft().blocks[1].bypassed);
+    CHECK_FALSE(designer->draft().blocks[2].bypassed);
 
     // Type a name.
     auto* nameField = findItem(window, QStringLiteral("voiceNameField"));

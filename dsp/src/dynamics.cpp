@@ -186,4 +186,110 @@ void NoiseGate::process(std::span<float> block) noexcept {
     }
 }
 
+// ---------------------------------------------------------------- DeEsser
+
+namespace {
+constexpr float kDamping = 1.414F; // 1/Q of the de-esser's crossover
+} // namespace
+
+void DeEsser::prepare(double sampleRate) {
+    sampleRate_ = sampleRate;
+    for (EnvelopeFollower* follower : {&high_, &voice_}) {
+        follower->prepare(sampleRate);
+        follower->setMode(EnvelopeFollower::Mode::Rms);
+    }
+    high_.setTimes(4.0F, 4.0F);
+    // The voice's level is remembered across an "s", which has none itself.
+    voice_.setTimes(20.0F, 400.0F);
+    attack_ = onePoleCoefficient(2.0F, sampleRate);
+    release_ = onePoleCoefficient(30.0F, sampleRate);
+    setFrequency(5000.0F);
+    reset();
+}
+
+void DeEsser::reset() noexcept {
+    split_.reset();
+    high_.reset();
+    voice_.reset();
+    reductionDb_ = 0.0F;
+}
+
+void DeEsser::setFrequency(float hz) noexcept {
+    split_.setParameters(std::clamp(hz, 2000.0F, 12000.0F), 1.0F / kDamping);
+}
+
+void DeEsser::process(std::span<float> block) noexcept {
+    constexpr float kAllowedDb = -13.0F; // high band relative to the voice below it
+    for (float& sample : block) {
+        const auto bands = split_.processSample(sample);
+        const float excess = gainToDb(high_.processSample(bands.high)) -
+                             gainToDb(voice_.processSample(bands.low)) - kAllowedDb;
+        const float target = -std::clamp(excess, 0.0F, amountDb_);
+        const float coeff = target < reductionDb_ ? attack_ : release_;
+        reductionDb_ = target + coeff * (reductionDb_ - target);
+        // low + k band + high is the input, so this is a high shelf that
+        // leaves everything below the crossover untouched.
+        const float root = dbToGain(0.5F * reductionDb_);
+        sample = bands.low + kDamping * root * bands.band + root * root * bands.high;
+    }
+}
+
+// ---------------------------------------------------------------- SpeechLevel
+
+bool SpeechActivity::update(float db, float seconds) noexcept {
+    constexpr float kSilenceDb = -66.0F;
+    constexpr float kActiveRangeDb = 24.0F; // quieter than this below the peak: a pause
+    constexpr float kOverNoiseDb = 10.0F;
+    constexpr float kFloorRiseDb = 2.0F; // per second
+    constexpr float kForgetDb = 3.0F;    // per second of sound above the room noise
+    // Digital silence says nothing about the room.
+    floorDb_ = std::max(kSilenceDb, std::min(db, floorDb_ + kFloorRiseDb * seconds));
+    const bool sound = db > kSilenceDb && db > floorDb_ + kOverNoiseDb;
+    if (sound) {
+        loudestDb_ -= kForgetDb * seconds;
+    }
+    loudestDb_ = std::max(loudestDb_, db);
+    return db > kSilenceDb && db > loudestDb_ - kActiveRangeDb &&
+           (sound || floorDb_ > loudestDb_ - kOverNoiseDb);
+}
+
+void SpeechLevel::prepare(double sampleRate) {
+    sampleRate_ = sampleRate;
+    frame_ = static_cast<std::size_t>(0.02 * sampleRate);
+    reset();
+}
+
+void SpeechLevel::reset() noexcept {
+    sum_ = 0.0;
+    count_ = 0;
+    speechSeconds_ = 0.0;
+    activity_.reset();
+    levelDb_ = kReferenceDb;
+    gainDb_ = 0.0F;
+}
+
+float SpeechLevel::update(std::span<const float> block) noexcept {
+    for (const float x : block) {
+        sum_ += static_cast<double>(x) * static_cast<double>(x);
+        if (++count_ < frame_) {
+            continue;
+        }
+        const float db =
+            gainToDb(static_cast<float>(std::sqrt(sum_ / static_cast<double>(frame_))));
+        sum_ = 0.0;
+        count_ = 0;
+        const float frameMs =
+            1000.0F * static_cast<float>(static_cast<double>(frame_) / sampleRate_);
+        if (!activity_.update(db, 0.001F * frameMs)) {
+            continue;
+        }
+        // Quick for the first words, then over about 5 s of speech.
+        const float seconds = speechSeconds_ < 0.6 ? 0.15F : 5.0F;
+        speechSeconds_ += static_cast<double>(frameMs) * 0.001;
+        levelDb_ += (1.0F - std::exp(-0.001F * frameMs / seconds)) * (db - levelDb_);
+        gainDb_ = std::clamp(kReferenceDb - levelDb_, -kMaxGainDb, kMaxGainDb);
+    }
+    return gainDb_;
+}
+
 } // namespace vox::dsp

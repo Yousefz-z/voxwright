@@ -1,5 +1,6 @@
 #include "test_helpers.hpp"
 
+#include <vox/dsp/distortion.hpp>
 #include <vox/dsp/dynamics.hpp>
 #include <vox/dsp/meters.hpp>
 #include <vox/dsp/noise.hpp>
@@ -8,6 +9,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+
+#include <numbers>
 
 using Catch::Approx;
 using namespace vox::dsp::test;
@@ -177,4 +180,114 @@ TEST_CASE("Feedback detector flags a howl but not speech or noise", "[dsp][feedb
     CHECK_FALSE(run(vt::synthPhrase(120.0).audio));
     CHECK_FALSE(run(vt::synthPhrase(220.0).audio));
     CHECK_FALSE(run(vt::whiteNoise(1.0, kFs, 0.5F)));
+}
+
+TEST_CASE("De-esser lowers a loud s and leaves vowels alone", "[dsp][dynamics][deesser]") {
+    vox::dsp::DeEsser deesser;
+    deesser.prepare(48000.0);
+    deesser.setAmountDb(10.0F);
+    vox::testing::VoiceSpec spec;
+    spec.seconds = 0.6;
+    spec.peak = 0.3F;
+    const auto vowel = vox::testing::synthVoice(spec);
+    // An "s": noise above 6 kHz, right after the vowel.
+    vox::dsp::Biquad highpass;
+    highpass.setCoefficients(
+        vox::dsp::designBiquad(vox::dsp::BiquadType::Highpass, 48000.0, 6000.0, 0.707));
+    auto hiss = vox::testing::whiteNoise(0.2, 48000.0, 0.3F, 9);
+    highpass.process(hiss);
+    std::vector<float> in = vowel;
+    in.insert(in.end(), hiss.begin(), hiss.end());
+    const auto out = vox::testing::renderOffline(deesser, in, 128);
+    const auto change = [&](std::size_t from, std::size_t count) {
+        return vox::testing::toDb(
+                   vox::testing::rms(std::span<const float>(out).subspan(from, count))) -
+               vox::testing::toDb(
+                   vox::testing::rms(std::span<const float>(in).subspan(from, count)));
+    };
+    CHECK(std::abs(change(9600, 14400)) < 0.5);
+    CHECK(change(vowel.size() + 1440, hiss.size() - 1440) < -6.0);
+}
+
+TEST_CASE("Speech level finds the gain to the reference and ignores pauses",
+          "[dsp][dynamics][level]") {
+    const float level = GENERATE(-36.0F, -18.0F, -8.0F);
+    vox::dsp::SpeechLevel meter;
+    meter.prepare(48000.0);
+    const float amplitude = vox::dsp::dbToGain(level) * std::numbers::sqrt2_v<float>;
+    const auto tone = vox::testing::sine(200.0, 2.0, 48000.0, amplitude);
+    CHECK(meter.gainDb() == 0.0F);
+    static_cast<void>(meter.update(tone));
+    const float gain = meter.gainDb();
+    CHECK(std::abs(gain - (vox::dsp::SpeechLevel::kReferenceDb - level)) < 1.0F);
+    static_cast<void>(meter.update(vox::testing::silence(3.0, 48000.0)));
+    CHECK(meter.gainDb() == gain);
+}
+
+TEST_CASE("Speech level returns to normal speech after a shout", "[dsp][dynamics][level]") {
+    // Syllables: 0.3 s of tone, 0.1 s of silence.
+    const auto tone = [](float level, double seconds) {
+        auto x = vox::testing::sine(200.0, seconds, 48000.0,
+                                    vox::dsp::dbToGain(level) * std::numbers::sqrt2_v<float>);
+        for (std::size_t i = 0; i < x.size(); ++i) {
+            x[i] *= i % 19200 < 14400 ? 1.0F : 0.0F;
+        }
+        return x;
+    };
+    vox::dsp::SpeechLevel meter;
+    meter.prepare(48000.0);
+    const float normal = meter.update(tone(-34.0F, 5.0));
+    const float after = meter.update(tone(-6.0F, 1.0));
+    CHECK(after < normal - 3.0F);
+    const float later = meter.update(tone(-34.0F, 15.0));
+    INFO("gain " << normal << " dB, after the shout " << after << " dB, 15 s later " << later);
+    CHECK(std::abs(later - normal) < 1.0F);
+}
+
+TEST_CASE("Distortion focus keeps everything below it clean", "[dsp][distortion]") {
+    const auto harmonics = [](float focus) {
+        vox::dsp::Distortion d;
+        d.prepare(48000.0);
+        d.setMode(vox::dsp::Distortion::Mode::Soft);
+        d.setDriveDb(24.0F);
+        d.setOutputDb(-6.0F);
+        d.setMix(1.0F);
+        d.setToneHz(20000.0F);
+        d.setFocusHz(focus);
+        const auto out =
+            vox::testing::renderOffline(d, vox::testing::sine(80.0, 1.0, 48000.0, 0.3F), 128);
+        return vox::testing::energyAbove(std::span<const float>(out).subspan(24000), 48000.0,
+                                         160.0);
+    };
+    const double full = harmonics(20.0F);
+    const double focused = harmonics(800.0F);
+    INFO("harmonic energy " << full << " full band, " << focused << " above 800 Hz only");
+    CHECK(focused < 0.5 * full);
+}
+
+TEST_CASE("Clips of any level and length come out equally loud", "[dsp][loudness][clip]") {
+    const double seconds = GENERATE(0.15, 0.39, 0.41, 3.0);
+    const float level = GENERATE(-40.0F, -18.0F, 0.0F, 9.0F);
+    auto clip = vox::testing::sine(700.0, seconds, kFs, vox::dsp::dbToGain(level));
+    const std::size_t length = clip.size();
+    const double gain = vox::dsp::levelClip(clip, kFs, -18.0);
+    INFO(seconds << " s at " << level << " dB: gain " << gain);
+    CHECK(clip.size() == length);
+    CHECK(vox::testing::peakAbs(clip) <= 0.892F);
+    CHECK(vox::dsp::clipLoudness(clip, kFs) == Approx(-18.0).margin(0.6));
+}
+
+TEST_CASE("Leveling a clip has limits", "[dsp][loudness][clip]") {
+    auto silent = vox::testing::silence(1.0, kFs);
+    CHECK(vox::dsp::levelClip(silent, kFs, -18.0) == 0.0);
+    CHECK(vox::testing::peakAbs(silent) == 0.0F);
+    // Near silence is mostly noise, so it is raised by 40 dB at most.
+    auto faint = vox::testing::sine(700.0, 1.0, kFs, vox::dsp::dbToGain(-63.0F));
+    CHECK(vox::dsp::levelClip(faint, kFs, -18.0) == Approx(40.0));
+    // One click in a quiet clip: the limiter takes at most 9 dB off it.
+    auto clicky = vox::testing::sine(700.0, 2.0, kFs, vox::dsp::dbToGain(-50.0F));
+    clicky[48000] = 0.5F;
+    CHECK(vox::dsp::levelClip(clicky, kFs, -18.0) == Approx(8.0 + 6.02).margin(0.05));
+    CHECK(vox::testing::peakAbs(clicky) <= 0.892F);
+    CHECK(vox::testing::allFinite(clicky));
 }

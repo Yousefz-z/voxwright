@@ -3,7 +3,7 @@
   "id": "natural-feminine",
   "name": "Natural Feminine",
   "category": "Natural",
-  "description": "A believable female speaking voice from any voice: learns your pitch and moves it into a female range, with a lighter vocal tract and a touch of breath.",
+  "description": "A believable female speaking voice from any voice: learns your pitch and your microphone, and moves both into a natural female range, with a lighter vocal tract and a touch of breath.",
   "icon": "natural",
   "color": "#4FB3BF",
   "tags": [
@@ -11,33 +11,42 @@
     "realistic",
     "higher"
   ],
-  "outputGainDb": 4.0,
+  "outputGainDb": 2.3,
   "blocks": [
     {
       "effect": "pitch",
       "params": {
         "mode": "Register",
-        "targetHz": 210,
-        "formant": 2.5
+        "targetHz": 205,
+        "formant": 2.8,
+        "melody": 1.0
+      }
+    },
+    {
+      "effect": "tonematch",
+      "params": {
+        "target": "Feminine",
+        "amount": 1.0
       }
     },
     {
       "effect": "whisper",
       "params": {
-        "mix": 0.12
+        "mix": 0.06
       }
     },
     {
       "effect": "eq",
       "params": {
         "lowCut": true,
-        "lowCutHz": 120,
-        "lowShelfDb": -2.0,
-        "lowShelfHz": 250,
-        "mid3Db": 1.5,
-        "mid3Hz": 3500,
-        "highShelfDb": 2.0,
-        "highShelfHz": 7000
+        "lowCutHz": 120
+      }
+    },
+    {
+      "effect": "deesser",
+      "params": {
+        "amount": 6,
+        "frequency": 5500
       }
     }
   ],
@@ -51,7 +60,7 @@
           "block": 0,
           "param": "targetHz",
           "from": 170,
-          "to": 250,
+          "to": 240,
           "curve": "linear"
         }
       ]
@@ -64,8 +73,8 @@
         {
           "block": 0,
           "param": "formant",
-          "from": 1,
-          "to": 4,
+          "from": 1.3,
+          "to": 4.3,
           "curve": "linear"
         }
       ]
@@ -73,19 +82,19 @@
     {
       "id": "breath",
       "name": "Breath",
-      "default": 0.5,
+      "default": 0.3,
       "targets": [
         {
-          "block": 1,
+          "block": 2,
           "param": "mix",
           "from": 0,
-          "to": 0.24,
+          "to": 0.2,
           "curve": "linear"
         }
       ]
     }
   ],
   "expect": {
-    "registerHz": 210
+    "registerHz": 205
   }
 }

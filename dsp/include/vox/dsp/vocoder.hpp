@@ -77,6 +77,13 @@ public:
     void setVoice(int index, bool enabled, float semitones, float gainDb,
                   float formantSemitones) noexcept;
     void setDryGainDb(float db) noexcept { dry_.setTarget(db); }
+    /// Growl and roughness of all shifted voices (see PsolaVoice).
+    void setTexture(float growl, float roughness) noexcept {
+        for (VoiceSlot& v : voices_) {
+            v.voice.setGrowl(growl);
+            v.voice.setRoughness(roughness);
+        }
+    }
 
     void process(std::span<float> block) noexcept;
     [[nodiscard]] std::size_t latencySamples() const noexcept;

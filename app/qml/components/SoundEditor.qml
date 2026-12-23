@@ -26,6 +26,7 @@ Popup {
 
     objectName: "soundEditor"
     modal: true
+    focus: true // so Escape closes it
     anchors.centerIn: Overlay.overlay
     width: 420
     padding: 20
@@ -87,7 +88,7 @@ Popup {
                 font.pixelSize: Theme.fontBody
                 color: Theme.textSecondary
             }
-            ComboBox {
+            ChoiceBox {
                 id: modeBox
                 Layout.preferredWidth: 200
                 textRole: "label"
@@ -121,6 +122,14 @@ Popup {
             onMoved: v => root.change("gainDb", v)
         }
         SwitchRow {
+            objectName: "evenVolume"
+            visible: root.details.builtIn !== true
+            label: qsTr("Same loudness as other sounds")
+            detail: qsTr("Evens out quiet and loud files. The slider above then makes this one louder or quieter.")
+            checked: root.details.evenVolume === true
+            onToggled: on => root.change("evenVolume", on)
+        }
+        SwitchRow {
             label: qsTr("Mute my voice while it plays")
             checked: root.details.muteVoice === true
             onToggled: on => root.change("muteVoice", on)
@@ -140,6 +149,28 @@ Popup {
             detail: qsTr("Play it into the virtual microphone but not in your headphones.")
             checked: root.details.muteForMe === true
             onToggled: on => root.change("muteForMe", on)
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: qsTr("Board")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontBody
+                color: Theme.textSecondary
+            }
+            ChoiceBox {
+                objectName: "soundBoard"
+                Layout.preferredWidth: 200
+                model: root.soundboard.boards
+                currentIndex: root.details.board !== undefined ? root.details.board : -1
+                onActivated: index => {
+                    root.soundboard.moveToBoard(root.slot, index)
+                    root.details = root.soundboard.soundDetails(root.slot)
+                }
+                Accessible.name: qsTr("Board")
+            }
         }
 
         RowLayout {

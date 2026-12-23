@@ -9,7 +9,7 @@
   "tags": [
     "radio"
   ],
-  "outputGainDb": 4.7,
+  "outputGainDb": 4.4,
   "blocks": [
     {
       "effect": "eq",

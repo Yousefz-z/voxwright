@@ -41,6 +41,7 @@ public:
         LoadStateRole,
         ModeRole,
         LoopRole,
+        BoardRole,
     };
 
     struct Row {
@@ -53,6 +54,7 @@ public:
         LoadState state = LoadState::Loading;
         QString mode;
         bool loop = false;
+        QString board; ///< Only while searching, when sounds of all boards show.
     };
 
     explicit SoundListModel(QObject* parent = nullptr);
@@ -61,6 +63,8 @@ public:
     [[nodiscard]] QHash<int, QByteArray> roleNames() const override;
     [[nodiscard]] int count() const { return static_cast<int>(rows_.size()); }
 
+    /// Same sounds in the same order: updates the rows in place, so tiles (and
+    /// a hotkey being recorded in one) survive. Otherwise resets the list.
     void setRows(std::vector<Row> rows);
     /// Updates one sound's playing and load state in place.
     void setState(std::uint32_t slot, bool playing, LoadState state);
@@ -84,6 +88,10 @@ class SoundboardController : public QObject {
     Q_PROPERTY(int playingCount READ playingCount NOTIFY playingChanged)
     Q_PROPERTY(int loadingCount READ loadingCount NOTIFY loadingChanged)
     Q_PROPERTY(QStringList fileFilters READ fileFilters CONSTANT)
+    /// Shows the sounds of every board whose name contains this text.
+    Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+    /// Imported sounds that still play at the level of their file.
+    Q_PROPERTY(int unevenCount READ unevenCount NOTIFY unevenCountChanged)
 
 public:
     struct Paths {
@@ -104,11 +112,19 @@ public:
     /// Copies the files into the sound library and adds them to the current board.
     Q_INVOKABLE void importFiles(const QList<QUrl>& urls);
     Q_INVOKABLE void removeSound(quint32 slot);
-    /// Keys: name, mode, loop, gainDb, muteOthers, stopOthers, muteVoice, muteForMe.
+    /// Keys: name, mode, loop, gainDb, evenVolume, muteOthers, stopOthers,
+    /// muteVoice, muteForMe.
     Q_INVOKABLE void updateSound(quint32 slot, const QVariantMap& changes);
     /// "" on success, otherwise why the hotkey cannot be used.
     Q_INVOKABLE QString setSoundHotkey(quint32 slot, const QString& sequence);
     Q_INVOKABLE QVariantMap soundDetails(quint32 slot) const;
+    /// Brings every imported sound to the same loudness and puts its volume
+    /// slider back to 0 dB (it made up for the file until now).
+    Q_INVOKABLE void evenOutVolumes();
+    /// Moves a sound in front of the one at `index` of its board (or to the end).
+    Q_INVOKABLE void moveSound(quint32 slot, int index);
+    /// Moves a sound to the end of another board; it keeps its hotkey.
+    Q_INVOKABLE void moveToBoard(quint32 slot, int board);
     Q_INVOKABLE void addBoard(const QString& name);
     Q_INVOKABLE void renameBoard(int index, const QString& name);
     Q_INVOKABLE void removeBoard(int index);
@@ -120,6 +136,9 @@ public:
     [[nodiscard]] int playingCount() const { return static_cast<int>(playing_.size()); }
     [[nodiscard]] int loadingCount() const { return loading_; }
     [[nodiscard]] static QStringList fileFilters();
+    [[nodiscard]] QString search() const { return search_; }
+    void setSearch(const QString& text);
+    [[nodiscard]] int unevenCount() const;
     [[nodiscard]] const SoundboardData& data() const { return data_; }
     [[nodiscard]] QString soundName(quint32 slot) const;
 
@@ -132,6 +151,8 @@ signals:
     void currentBoardChanged();
     void playingChanged();
     void loadingChanged();
+    void searchChanged();
+    void unevenCountChanged();
 
 private:
     struct Located {
@@ -140,6 +161,7 @@ private:
     };
     [[nodiscard]] Located find(std::uint32_t slot);
     [[nodiscard]] const SoundEntry* findEntry(std::uint32_t slot) const;
+    [[nodiscard]] int boardOf(std::uint32_t slot) const; ///< -1 if no board has it.
     [[nodiscard]] std::uint32_t freeSlot() const;
     void load(const SoundEntry& entry);
     void refreshModel();
@@ -154,6 +176,7 @@ private:
     QString library_;
     SoundboardData data_;
     int current_ = 0;
+    QString search_;
     SoundListModel model_;
     QHash<std::uint32_t, SoundListModel::LoadState> states_;
     QHash<std::uint32_t, quint64> generation_; ///< Ignores loads for removed sounds.

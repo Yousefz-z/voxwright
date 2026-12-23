@@ -4,8 +4,6 @@
 
 #include <vox/engine/transmit_control.hpp>
 
-#include <QKeySequence>
-
 #include <algorithm>
 #include <array>
 
@@ -20,13 +18,8 @@ constexpr std::array kActions{
     HotkeyController::Action::PreviousVoice, HotkeyController::Action::RandomVoice,
 };
 
-QKeyCombination combinationOf(const QString& sequence) {
-    const QKeySequence keys = QKeySequence::fromString(sequence, QKeySequence::PortableText);
-    return keys.isEmpty() ? QKeyCombination() : keys[0];
-}
-
 bool sameKeys(const QString& a, const QString& b) {
-    return !a.isEmpty() && !b.isEmpty() && combinationOf(a) == combinationOf(b);
+    return !a.isEmpty() && !b.isEmpty() && hotkeyFromText(a) == hotkeyFromText(b);
 }
 
 /// Voice hotkeys share the settings map with actions, under this prefix.
@@ -138,26 +131,32 @@ QString HotkeyController::sequenceFromKey(int key, int modifiers) {
             (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier |
              Qt::KeypadModifier),
         k);
-    return QKeySequence(combination).toString(QKeySequence::PortableText);
+    return hotkeyText(combination);
+}
+
+QString HotkeyController::sequenceFromMouse(int button, int modifiers) {
+    if (button != Qt::BackButton && button != Qt::ForwardButton) {
+        return {}; // the main buttons and the wheel are needed for everything else
+    }
+    return sequenceFromKey(button == Qt::BackButton ? kMouseButton4 : kMouseButton5, modifiers);
 }
 
 QString HotkeyController::displayText(const QString& sequence) {
-    return QKeySequence::fromString(sequence, QKeySequence::PortableText)
-        .toString(QKeySequence::NativeText);
+    return sequence.isEmpty() ? QString{} : hotkeyDisplayText(hotkeyFromText(sequence));
 }
 
 QString HotkeyController::validate(const QString& sequence) const {
     if (!keys_.supported()) {
         return tr("Global hotkeys are not available on this system.");
     }
-    const QKeySequence keys = QKeySequence::fromString(sequence, QKeySequence::PortableText);
-    if (keys.count() != 1 || isModifierKey(keys[0].key())) {
+    const QKeyCombination keys = hotkeyFromText(sequence);
+    if (keys.key() == Qt::Key_unknown || isModifierKey(keys.key())) {
         return tr("A hotkey is one key, optionally with Ctrl, Alt, Shift, or the system key.");
     }
 #if defined(Q_OS_MACOS)
-    const bool mappable = macVirtualKey(keys[0]).has_value();
+    const bool mappable = macVirtualKey(keys).has_value();
 #else
-    const bool mappable = windowsVirtualKey(keys[0]).has_value();
+    const bool mappable = windowsVirtualKey(keys).has_value();
 #endif
     if (!mappable) {
         return tr("%1 cannot be a global hotkey. Choose a letter, number, or function key.")
@@ -195,13 +194,13 @@ Status HotkeyController::registerAll() {
     for (const Action a : kActions) {
         const QString sequence = settings_.hotkeys.value(actionKey(a));
         if (!sequence.isEmpty()) {
-            bindings.push_back({bindingId(a), combinationOf(sequence)});
+            bindings.push_back({bindingId(a), hotkeyFromText(sequence)});
         }
     }
     for (auto it = soundKeys_.cbegin(); it != soundKeys_.cend(); ++it) {
         if (!it.value().isEmpty()) {
             bindings.push_back(
-                {kSoundIdBase + static_cast<int>(it.key()), combinationOf(it.value())});
+                {kSoundIdBase + static_cast<int>(it.key()), hotkeyFromText(it.value())});
         }
     }
     voiceOrder_.clear();
@@ -209,7 +208,7 @@ Status HotkeyController::registerAll() {
         if (it.key().startsWith(voicePrefix()) && !it.value().isEmpty() &&
             voiceOrder_.size() < kSoundIdBase - kVoiceIdBase) {
             bindings.push_back(
-                {kVoiceIdBase + static_cast<int>(voiceOrder_.size()), combinationOf(it.value())});
+                {kVoiceIdBase + static_cast<int>(voiceOrder_.size()), hotkeyFromText(it.value())});
             voiceOrder_.append(it.key().mid(voicePrefix().size()));
         }
     }

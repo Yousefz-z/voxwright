@@ -68,11 +68,14 @@ key presses.
 | H5 | Both | Assign F2 in Voxwright, then assign the same key in another app that registers global hotkeys (OBS, Discord). | Record which app wins. On macOS, a key already registered by another app makes Voxwright report that the key is in use. | | | |
 | H6 | Both | Give a voice a hotkey on the Voices page, switch to another voice, and press the key while a game has focus. | The voice switches with the usual 20 ms crossfade and the bottom bar shows its name. | | | |
 | H7 | Windows 11 | Use a keyboard with a non-US layout (German QWERTZ, French AZERTY) and assign Ctrl+Z and Ctrl+1. | The key that is labeled Z or 1 on that keyboard triggers it. | | | |
+| H8 | Windows 11 | Click the hotkey on a sound's tile and press a mouse side button. Then press it in a full-screen game that also uses it. | The sound plays, the game still reacts to the button, and aiming feels the same as before. | | | |
 | S1 | Both | Play each built-in sound into Discord while a second account listens, voice changer on. | Every sound is heard at a similar loudness, without distortion, and does not pass through the voice effect. | | | |
 | S2 | Both | Drag WAV, MP3, FLAC, and OGG files from Explorer or Finder onto the soundboard. Then a 60 MB file, an 11-minute file, a renamed text file, and a file on a disconnected network drive. | The four files import and play. Each problem file gets its own message saying what is wrong and what to do; the others still import. | | | |
 | S3 | Both | Set a sound to "Others only" and play it with hear-myself on. | The listener hears it; you do not. | | | |
 | S4 | Both | Hold a "Play while held" sound's hotkey for two seconds while in a game. | It plays while held and stops on release without a click. | | | |
 | S5 | Both | Quit with sounds and boards changed, start again; then corrupt `soundboards.json`. | Boards, sounds, and hotkeys come back. With the damaged file, a banner explains it and the default boards appear. | 2026-10-08 | Scripted (Yousef's PC) | Partial. A garbage soundboards.json gave the "Soundboard reset" banner, the built-in sounds, and soundboards.json.damaged with the old content. Boards, sounds, and hotkeys coming back after a restart were not checked. |
+| S6 | Both | Import a very quiet and a very loud clip and play both into a chat app while a second account listens. Then press "Even out volumes" on a board made with version 0.1.2. | All clips are heard at a similar loudness, about as loud as speech, without distortion. | | | |
+| S7 | Both | Drag a sound to another place, onto another board, and to the edge of a board with more rows than fit. | It lands where the line shows, the board scrolls, and no sound plays. | | | |
 
 ## Voice designer (milestone 6)
 
